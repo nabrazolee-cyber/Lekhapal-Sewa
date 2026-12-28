@@ -108,14 +108,36 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     if(error) setError(error.message); else {setForm({});setMessage('रेकर्ड सुरक्षित भयो।');await load();}
     setSaving(false);
   }
+  function suggestedAccounts(type,contactId){
+    const contact=contacts.find(x=>x.id===contactId);
+    const byCode=code=>accounts.find(x=>x.code===code)?.id||'';
+    const cash=byCode('SYS-CASH')||byCode('SYS-BANK');
+    const bank=byCode('SYS-BANK')||byCode('SYS-CASH');
+    if(type==='payment')return {debit_account:contact&&['supplier','both'].includes(contact.contact_type)?byCode('SYS-AP'):voucher.debit_account||byCode('SYS-AP'),credit_account:bank};
+    if(type==='receipt')return {debit_account:cash,credit_account:contact&&['customer','both'].includes(contact.contact_type)?byCode('SYS-AR'):voucher.credit_account||byCode('SYS-AR')};
+    if(type==='contra')return {debit_account:cash,credit_account:bank};
+    return {};
+  }
   async function createVoucher(e) {
     e.preventDefault(); setSaving(true); setError('');setMessage('');
     const amount=Number(voucher.amount);
     if(!voucher.fiscal_year_id){setError('पहिले व्यवसायको आर्थिक वर्ष थप्नुहोस्।');setSaving(false);return;}
     if(!voucher.debit_account||!voucher.credit_account||voucher.debit_account===voucher.credit_account||!Number.isFinite(amount)||amount<=0){setError('फरक दुई खाता र शून्यभन्दा बढी रकम छान्नुहोस्।');setSaving(false);return;}
+    const debit=accounts.find(a=>a.id===voucher.debit_account),credit=accounts.find(a=>a.id===voucher.credit_account),party=contacts.find(c=>c.id===voucher.contact_id);
+    const cashBank=a=>['SYS-CASH','SYS-BANK'].includes(a?.code);
+    if(voucher.voucher_type==='payment'){
+      if(party&&(!['supplier','both'].includes(party.contact_type)||debit?.code!=='SYS-AP'||!cashBank(credit))){setError('सप्लायर भुक्तानीमा सप्लायर छानेर डेबिटमा Trade Payables र क्रेडिटमा Cash/Bank खाता छान्नुहोस्।');setSaving(false);return;}
+      if(!party&&!cashBank(credit)){setError('भुक्तानी भौचरको क्रेडिट खाता Cash वा Bank हुनुपर्छ।');setSaving(false);return;}
+    }
+    if(voucher.voucher_type==='receipt'){
+      if(party&&(!['customer','both'].includes(party.contact_type)||credit?.code!=='SYS-AR'||!cashBank(debit))){setError('ग्राहकबाट प्राप्तिमा ग्राहक छानेर डेबिटमा Cash/Bank र क्रेडिटमा Trade Receivables खाता छान्नुहोस्।');setSaving(false);return;}
+      if(!party&&!cashBank(debit)){setError('प्राप्ति भौचरको डेबिट खाता Cash वा Bank हुनुपर्छ।');setSaving(false);return;}
+    }
+    if(voucher.voucher_type==='contra'&&(!cashBank(debit)||!cashBank(credit))){setError('कन्ट्रा भौचरमा डेबिट र क्रेडिट दुवै Cash/Bank खाता हुनुपर्छ।');setSaving(false);return;}
     const year=years.find(y=>y.id===voucher.fiscal_year_id);
     if(year&&(voucher.voucher_date<year.start_date||voucher.voucher_date>year.end_date)){setError('भौचर मिति छानिएको आर्थिक वर्षभित्र हुनुपर्छ।');setSaving(false);return;}
-    const number=voucher.voucher_number.trim()||('JV-'+Date.now().toString().slice(-8));
+    const prefix=({journal:'JV',payment:'PV',receipt:'RV',contra:'CV'})[voucher.voucher_type]||'JV';
+    const number=voucher.voucher_number.trim()||(prefix+'-'+voucher.voucher_date.replaceAll('-','')+'-'+Date.now().toString().slice(-5));
     if(!navigator.onLine){
       try{
         const {data:sessionData}=await supabase.auth.getSession();const userId=sessionData.session?.user?.id;
@@ -175,15 +197,16 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     </form>}
     {active==='vouchers'&&<><form className="account-form voucher-form" onSubmit={createVoucher}>
       <h3>{accountingText('नयाँ दोहोरो लेखा भौचर',lang)}</h3>
-      <label>{accountingText('भौचर प्रकार',lang)}<select value={voucher.voucher_type} onChange={e=>setVoucher({...voucher,voucher_type:e.target.value})}>{['journal','payment','receipt','contra'].map(v=><option key={v} value={v}>{accountingText(({journal:'जर्नल',payment:'भुक्तानी',receipt:'प्राप्ति',contra:'कन्ट्रा'})[v],lang)}</option>)}</select></label>
-      <label>{accountingText('सम्बन्धित ग्राहक / सप्लायर',lang)}<select value={voucher.contact_id||''} onChange={e=>setVoucher({...voucher,contact_id:e.target.value})}><option value="">—</option>{contacts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label>{accountingText('भौचर प्रकार',lang)}<select value={voucher.voucher_type} onChange={e=>{const type=e.target.value;setVoucher(old=>({...old,voucher_type:type,...suggestedAccounts(type,old.contact_id)}));}}>{['journal','payment','receipt','contra'].map(v=><option key={v} value={v}>{accountingText(({journal:'जर्नल',payment:'भुक्तानी',receipt:'प्राप्ति',contra:'कन्ट्रा'})[v],lang)}</option>)}</select></label>
+      <label>{accountingText('सम्बन्धित ग्राहक / सप्लायर',lang)}<select value={voucher.contact_id||''} onChange={e=>{const contactId=e.target.value;setVoucher(old=>({...old,contact_id:contactId,...suggestedAccounts(old.voucher_type,contactId)}));}}><option value="">—</option>{contacts.filter(c=>voucher.voucher_type==='payment'?['supplier','both'].includes(c.contact_type):voucher.voucher_type==='receipt'?['customer','both'].includes(c.contact_type):true).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <label>{accountingText('आर्थिक वर्ष',lang)}<select required value={voucher.fiscal_year_id} onChange={e=>setVoucher({...voucher,fiscal_year_id:e.target.value})}><option value="">{accountingText('आर्थिक वर्ष छान्नुहोस्',lang)}</option>{years.map(y=><option key={y.id} value={y.id}>{y.name} ({y.start_date} – {y.end_date})</option>)}</select></label>
       <label>{accountingText('भौचर नम्बर',lang)}<input value={voucher.voucher_number} onChange={e=>setVoucher({...voucher,voucher_number:e.target.value})} placeholder={accountingText('खाली छोडे स्वतः',lang)}/></label>
       <DualDateField label={accountingText('मिति',lang)} required value={voucher.voucher_date} onChange={value=>setVoucher({...voucher,voucher_date:value})} lang={lang}/>
-      <label>{accountingText('डेबिट खाता',lang)}<select required value={voucher.debit_account} onChange={e=>setVoucher({...voucher,debit_account:e.target.value})}><option value="">{accountingText('खाता छान्नुहोस्',lang)}</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.code? a.code+' - ':''}{a.name}</option>)}</select></label>
-      <label>{accountingText('क्रेडिट खाता',lang)}<select required value={voucher.credit_account} onChange={e=>setVoucher({...voucher,credit_account:e.target.value})}><option value="">खाता छान्नुहोस्</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.code? a.code+' - ':''}{a.name}</option>)}</select></label>
+      <label>{accountingText(voucher.voucher_type==='receipt'?'प्राप्त रकम जम्मा हुने खाता (डेबिट)':voucher.voucher_type==='payment'?'भुक्तानी / खर्च खाता (डेबिट)':voucher.voucher_type==='contra'?'बाट खाता (डेबिट)':'डेबिट खाता',lang)}<select required value={voucher.debit_account} onChange={e=>setVoucher({...voucher,debit_account:e.target.value})}><option value="">{accountingText('खाता छान्नुहोस्',lang)}</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.code? a.code+' - ':''}{a.name}</option>)}</select></label>
+      <label>{accountingText(voucher.voucher_type==='payment'?'भुक्तानी हुने Cash / Bank (क्रेडिट)':voucher.voucher_type==='receipt'?'ग्राहक / आम्दानी खाता (क्रेडिट)':voucher.voucher_type==='contra'?'मा खाता (क्रेडिट)':'क्रेडिट खाता',lang)}<select required value={voucher.credit_account} onChange={e=>setVoucher({...voucher,credit_account:e.target.value})}><option value="">खाता छान्नुहोस्</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.code? a.code+' - ':''}{a.name}</option>)}</select></label>
       <label>{accountingText('रकम (रु.)',lang)}<input type="number" min="0.01" step="0.01" required value={voucher.amount} onChange={e=>setVoucher({...voucher,amount:e.target.value})}/></label>
       <label>{accountingText('विवरण',lang)}<input value={voucher.narration} onChange={e=>setVoucher({...voucher,narration:e.target.value})}/></label>
+      <small>{voucher.voucher_type==='payment'?'सप्लायर भुक्तानी: Trade Payables डेबिट र Cash/Bank क्रेडिट हुन्छ।':voucher.voucher_type==='receipt'?'ग्राहक प्राप्ति: Cash/Bank डेबिट र Trade Receivables क्रेडिट हुन्छ।':voucher.voucher_type==='contra'?'कन्ट्रा: Cash र Bank बीच रकम सारिन्छ।':'जर्नल: छानिएका दुई खातामा डेबिट/क्रेडिट पोस्ट हुन्छ।'}</small>
       <button className="primary" disabled={saving||accounts.length<2||!years.length}>{accountingText('भौचर पोस्ट गर्नुहोस्',lang)}</button>
       {accounts.length<2&&<small>{accountingText('भौचर बनाउन कम्तीमा दुई खाता चाहिन्छ।',lang)}</small>}
     </form>
