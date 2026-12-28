@@ -35,3 +35,7 @@ Only the Supabase publishable/anon key belongs in frontend configuration. Never 
 ## Scope
 
 This repository contains only the Lekhapal Sewa application. The Alternative Business Consultancy company website remains in the separate `hamro-lekhapal` repository.
+
+
+## Repository separation
+The accounting application is maintained independently from the company website repository.
