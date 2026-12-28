@@ -58,7 +58,7 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
       if(active==='inventory'){
         const [i,m,b]=await Promise.all([
           supabase.from('items').select('id,name,item_code,unit,item_type,opening_stock,purchase_rate').eq('business_id',businessId).eq('item_type','goods').order('name'),
-          fetchAllRows(supabase.from('stock_movements').select('id,item_id,movement_date,created_at,movement_type,quantity_in,quantity_out,unit_cost,invoice_id').eq('business_id',businessId).order('movement_date',{ascending:true}).order('created_at',{ascending:true}).order('id',{ascending:true})),
+          fetchAllRows(supabase.from('stock_movements').select('id,item_id,movement_date,created_at,line_order,movement_type,quantity_in,quantity_out,unit_cost,invoice_id').eq('business_id',businessId).order('movement_date',{ascending:true}).order('created_at',{ascending:true}).order('line_order',{ascending:true}).order('id',{ascending:true})),
           supabase.from('businesses').select('stock_cost_method').eq('id',businessId).single()
         ]);
         if(i.error||m.error)throw i.error||m.error;
