@@ -126,7 +126,7 @@ export default function ReportsModule({businessId,supabase,lang='ne'}){
    if(openingAmount>0){openingDue=Math.max(0,openingAmount-settlement);available=Math.max(0,settlement-openingAmount);}
    else{available=-openingAmount+settlement;if(available<0){openingDue=-available;available=0;}}
    if(openingDue>0){
-    result.push({id:'opening-'+(contactId||'none'),contactName:party?.name||'—',invoice_number:t('प्रारम्भिक बाँकी','Opening Balance'),invoice_date:null,amount:amount(openingAmount),paid:amount(Math.max(0,openingAmount-openingDue)),outstanding:amount(openingDue),ageDays:null,current:0,days31_60:0,days61_90:0,over90:0,isOpening:true});
+    result.push({id:'opening-'+(contactId||'none'),contactName:party?.name||'—',invoice_number:t('प्रारम्भिक बाँकी / समायोजन','Opening Balance / Adjustment'),invoice_date:null,amount:amount(openingDue+Math.max(0,openingAmount-openingDue)),paid:amount(Math.max(0,openingAmount-openingDue)),outstanding:amount(openingDue),ageDays:null,current:0,days31_60:0,days61_90:0,over90:0,isOpening:true});
    }
    for(const d of byContact.get(key)||[]){
     const paid=Math.min(d.amount,available);available-=paid;
