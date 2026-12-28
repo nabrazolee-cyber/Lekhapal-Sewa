@@ -115,7 +115,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       const {data:returnedLines,error:linesError}=await supabase.from('invoice_lines')
         .select('original_invoice_line_id,item_id,quantity,unit,rate,discount_amount,vat_rate').eq('business_id',businessId).in('invoice_id',returnIds);
       if(linesError){setError(linesError.message);return;}
-      const keyFor=line=>[line.item_id,line.unit,Number(line.rate||0).toFixed(4),Number(line.vat_rate||0).toFixed(4),(Number(line.discount_amount||0)/Math.max(1,Number(line.quantity||1))).toFixed(4)].join('|');
+      const keyFor=line=>[line.item_id,line.unit,Number(line.rate||0).toFixed(4),Number(line.vat_rate||0).toFixed(4),(Number(line.discount_amount||0)/Math.max(0.0001,Number(line.quantity||0))).toFixed(4)].join('|');
       for(const row of returnedLines||[]){
         if(row.original_invoice_line_id)used[row.original_invoice_line_id]=(used[row.original_invoice_line_id]||0)+Number(row.quantity||0);
         else{const key=keyFor(row);used['legacy:'+key]=(used['legacy:'+key]||0)+Number(row.quantity||0);}
@@ -132,7 +132,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     }
     setOriginalInvoiceLines(available);
     setLines(available.map(line=>({item_id:line.item_id,original_invoice_line_id:line.id,description:line.description,unit:line.unit||'pcs',
-      quantity:String(line.remaining),max_quantity:String(line.remaining),rate:String(line.rate),discount_per_unit:Number(line.discount_amount||0)/Math.max(1,Number(line.quantity||1)),discount_amount:(Number(line.discount_amount||0)*line.remaining/Math.max(1,Number(line.quantity||1))).toFixed(2),vat_rate:String(line.vat_rate||0)})));
+      quantity:String(line.remaining),max_quantity:String(line.remaining),rate:String(line.rate),discount_per_unit:Number(line.discount_amount||0)/Math.max(0.0001,Number(line.quantity||0)),discount_amount:(Number(line.discount_amount||0)*line.remaining/Math.max(0.0001,Number(line.quantity||0))).toFixed(2),vat_rate:String(line.vat_rate||0)})));
     const original=originalInvoices.find(x=>x.id===id);
     if(original)setContactId(original.contact_id||'');
     if(!available.length)setError(lang==='en'?'No returnable item quantities remain on this invoice.':'यस बिलमा फिर्ता गर्न बाँकी सामान छैन।');
