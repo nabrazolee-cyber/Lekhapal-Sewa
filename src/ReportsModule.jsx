@@ -106,10 +106,10 @@ export default function ReportsModule({businessId,supabase,lang='ne'}){
    .filter(x=>x.amount>0).sort((a,b)=>a.invoice_date.localeCompare(b.invoice_date)||a.invoice_number.localeCompare(b.invoice_number));
   const settlements=new Map();
   if(controlAccount){
-   for(const l of lines.filter(x=>x.account_id===controlAccount.id&&x.contact_id&&x.voucher?.voucher_date<=asOf&&
+   for(const l of lines.filter(x=>x.account_id===controlAccount.id&&x.voucher?.voucher_date<=asOf&&
      !['sales','purchase','sales_return','purchase_return'].includes(x.voucher?.voucher_type))){
     const net=ageingType==='receivable'?Number(l.credit||0)-Number(l.debit||0):Number(l.debit||0)-Number(l.credit||0);
-    settlements.set(l.contact_id,(settlements.get(l.contact_id)||0)+net);
+    const key=l.contact_id||'__no_contact__';settlements.set(key,(settlements.get(key)||0)+net);
    }
   }
   const byContact=new Map();
@@ -121,7 +121,7 @@ export default function ReportsModule({businessId,supabase,lang='ne'}){
    const contactId=key==='__no_contact__'?null:key;
    const party=contactById.get(contactId);
    const openingAmount=party?Number(party.opening_balance||0)*(party.balance_side===normalSide?1:-1):0;
-   const settlement=settlements.get(contactId)||0;
+   const settlement=settlements.get(key)||0;
    let openingDue=0,available=0;
    if(openingAmount>0){openingDue=Math.max(0,openingAmount-settlement);available=Math.max(0,settlement-openingAmount);}
    else{available=-openingAmount+settlement;if(available<0){openingDue=-available;available=0;}}
