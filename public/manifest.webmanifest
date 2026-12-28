@@ -1,0 +1,20 @@
+{
+  "name": "Lekhapal Sewa",
+  "short_name": "Lekhapal",
+  "description": "सबै प्रकारका व्यवसायका लागि लेखा सफ्टवेयर",
+  "lang": "ne-NP",
+  "start_url": "/hamro-lekhapal/lekhapal/",
+  "scope": "/hamro-lekhapal/lekhapal/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6f8",
+  "theme_color": "#173b57",
+  "icons": [
+    {
+      "src": "/hamro-lekhapal/lekhapal/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
