@@ -26,7 +26,7 @@ export default function DashboardModule({businessId,supabase,lang='ne',onNavigat
     const [inv,party,ledger,stock]=await Promise.all([
      fetchAllRows(supabase.from('invoices').select('id,invoice_number,invoice_type,invoice_date,grand_total,status,contact_id,contacts(name)').eq('business_id',businessId).eq('status','posted').gte('invoice_date',from).lte('invoice_date',today).order('invoice_date',{ascending:false}).order('created_at',{ascending:false})),
      fetchAllRows(supabase.from('contacts').select('id,name,contact_type,opening_balance,balance_side').eq('business_id',businessId).order('name')),
-     fetchAllRows(supabase.from('voucher_lines').select('contact_id,debit,credit,vouchers!inner(status,business_id)').eq('business_id',businessId).eq('vouchers.status','posted').not('contact_id','is',null)),
+     fetchAllRows(supabase.from('voucher_lines').select('contact_id,debit,credit,vouchers!inner(status,business_id)').eq('business_id',businessId).eq('vouchers.status','posted').eq('vouchers.business_id',businessId).not('contact_id','is',null)),
      fetchAllRows(supabase.from('items').select('id,name,item_type,opening_stock,purchase_rate,is_active').eq('business_id',businessId).eq('is_active',true))
     ]);
     if(inv.error||party.error||ledger.error||stock.error)throw inv.error||party.error||ledger.error||stock.error;
