@@ -84,9 +84,10 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     setLoading(false);
   },[businessId,supabase,type,baseType,lang]);
   useEffect(()=>{setContactId('');setFiscalYearId('');setInvoiceNumber('');setNarration('');setLines([newLine()]);setOriginalInvoiceId('');setOriginalInvoiceLines([]);setReturnMode(false);},[businessId,baseType]);
+  useEffect(()=>{setInvoiceNumber('');setOriginalInvoiceId('');setOriginalInvoiceLines([]);},[businessId,type]);
   useEffect(()=>{load();},[load]);
 
-  const allowedContacts=contacts.filter(c=>c.contact_type===(type==='sales'?'customer':'supplier')||c.contact_type==='both');
+  const allowedContacts=contacts.filter(c=>c.contact_type===((type==='sales'||type==='sales_return')?'customer':'supplier')||c.contact_type==='both');
   const totals=lines.reduce((a,l)=>{
     const gross=Math.round((Number(l.quantity)||0)*(Number(l.rate)||0)*100)/100;
     const discount=Number(l.discount_amount)||0;
@@ -99,6 +100,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     setLines(old=>old.map((l,i)=>i===index?{...l,...patch}:l));
   }
   async function selectOriginalInvoice(id){
+    if(id&&!navigator.onLine){setError(lang==='en'?'Connect to the internet to load original invoice details.':'मूल बिलको विवरण लोड गर्न इन्टरनेट जडान गर्नुहोस्।');return;}
     setOriginalInvoiceId(id);setOriginalInvoiceLines([]);setLines([newLine()]);
     if(!id)return;
     const {data:sourceLines,error:sourceError}=await supabase.from('invoice_lines')
@@ -237,13 +239,13 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       <div className="invoice-lines">
         <div className="invoice-lines-heading"><h3>{tx('सामान / सेवा',lang)}</h3><button type="button" className="lightbtn" onClick={()=>setLines(old=>[...old,newLine()])}>+ {tx('लाइन थप्नुहोस्',lang)}</button></div>
         {lines.map((l,index)=><div className="invoice-line" key={index}>
-          <label>{tx('सामान / सेवा',lang)}<select value={l.item_id} onChange={e=>selectItem(index,e.target.value)}><option value="">{tx('हातैले विवरण लेख्नुहोस्',lang)}</option>{items.map(it=><option key={it.id} value={it.id}>{it.item_code?it.item_code+' · ':''}{it.name}</option>)}</select></label>
-          <label>{tx('विवरण',lang)}<input required value={l.description} onChange={e=>updateLine(index,{description:e.target.value,item_id:''})}/></label>
+          <label>{tx('सामान / सेवा',lang)}<select value={l.item_id} onChange={e=>selectItem(index,e.target.value)} disabled={returnMode}><option value="">{tx('हातैले विवरण लेख्नुहोस्',lang)}</option>{items.map(it=><option key={it.id} value={it.id}>{it.item_code?it.item_code+' · ':''}{it.name}</option>)}</select></label>
+          <label>{tx('विवरण',lang)}<input required value={l.description} onChange={e=>updateLine(index,{description:e.target.value,item_id:''})} disabled={returnMode}/></label>
           <label>{tx('मात्रा',lang)}<input type="number" min="0.0001" step="0.0001" required value={l.quantity} onChange={e=>updateLine(index,{quantity:e.target.value})}/></label>
           <label>{tx('एकाइ',lang)}<input value={l.unit} onChange={e=>updateLine(index,{unit:e.target.value})}/></label>
-          <label>{tx('दर',lang)}<input type="number" min="0" step="0.01" required value={l.rate} onChange={e=>updateLine(index,{rate:e.target.value})}/></label>
-          <label>{tx('छुट',lang)}<input type="number" min="0" step="0.01" value={l.discount_amount} onChange={e=>updateLine(index,{discount_amount:e.target.value})}/></label>
-          <label>{tx('VAT %',lang)}<input type="number" min="0" max="100" step="0.01" value={l.vat_rate} onChange={e=>updateLine(index,{vat_rate:e.target.value})}/></label>
+          <label>{tx('दर',lang)}<input type="number" min="0" step="0.01" required value={l.rate} onChange={e=>updateLine(index,{rate:e.target.value})} disabled={returnMode}/></label>
+          <label>{tx('छुट',lang)}<input type="number" min="0" step="0.01" value={l.discount_amount} onChange={e=>updateLine(index,{discount_amount:e.target.value})} disabled={returnMode}/></label>
+          <label>{tx('VAT %',lang)}<input type="number" min="0" max="100" step="0.01" value={l.vat_rate} onChange={e=>updateLine(index,{vat_rate:e.target.value})} disabled={returnMode}/></label>
           <div className="invoice-line-total"><small>{tx('जम्मा',lang)}</small><b>रु. {money(Math.max(0,(Number(l.quantity)||0)*(Number(l.rate)||0)-(Number(l.discount_amount)||0))*(1+(Number(l.vat_rate)||0)/100))}</b></div>
           {lines.length>1&&<button type="button" className="textbtn remove-line" onClick={()=>setLines(old=>old.filter((_,i)=>i!==index))}>{tx('लाइन हटाउनुहोस्',lang)}</button>}
         </div>)}
