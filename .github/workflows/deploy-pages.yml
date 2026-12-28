@@ -28,10 +28,12 @@ jobs:
           VITE_SUPABASE_URL: https://lsurbhcnlulryendsmey.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable__dhphZfRiVhjbVoirHWOvg_HjYybzkR
         run: |
-          npm ci || npm install
+          npm install --no-audit --no-fund
           npm run build
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
