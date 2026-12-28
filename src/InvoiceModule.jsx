@@ -30,6 +30,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
   const [saving,setSaving]=useState(false);
   const submitGuard=useRef(false);
   const [postingId,setPostingId]=useState('');
+  const [cancellingId,setCancellingId]=useState('');
   const [deletingId,setDeletingId]=useState('');
   const [printTemplate,setPrintTemplate]=useState('professional');
   const [error,setError]=useState('');
@@ -162,6 +163,19 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     if(error)setError(tx('पोस्ट गर्न सकिएन: ',lang)+error.message);
     else{setMessage(tx('बिल सफलतापूर्वक पोस्ट भयो।',lang));await load();}
     setPostingId('');
+  }
+  async function cancelInvoiceDraft(invoice){
+    const reason=window.prompt(lang==='en'?'Enter the reason for cancelling this draft invoice:':'यो मस्यौदा बिल रद्द गर्नुको कारण लेख्नुहोस्:');
+    if(reason===null)return;
+    if(!reason.trim()){setError(lang==='en'?'Cancellation reason is required.':'रद्द गर्ने कारण अनिवार्य छ।');return;}
+    setCancellingId(invoice.id);setError('');setMessage('');
+    try{
+      const {error}=await supabase.rpc('cancel_invoice_draft',{p_invoice_id:invoice.id,p_reason:reason.trim()});
+      if(error)throw error;
+      setMessage(lang==='en'?'Draft invoice cancelled.':'मस्यौदा बिल रद्द भयो।');
+      await load();
+    }catch(err){setError((lang==='en'?'Could not cancel invoice: ':'बिल रद्द गर्न सकिएन: ')+(err.message||String(err)));}
+    finally{setCancellingId('');}
   }
   async function deleteInvoice(invoice){
     if(!window.confirm(tx('यो मस्यौदा बिल मेटाउने निश्चित हो?',lang)))return;
@@ -298,7 +312,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     <p className="module-note">{tx('ड्राफ्ट पोस्ट गर्दा लेजर भौचर र स्टक आवागमन सिर्जना हुन्छ। स्टक मूल्य FIFO वा Weighted Average विधिबाट गणना हुन्छ।',lang)} {(lang==='en'?'Offline invoice drafts are stored on this device and sync when online. Posting requires an internet connection.':'अफलाइनमा बिल ड्राफ्ट यस उपकरणमा सुरक्षित हुन्छ र इन्टरनेट आएपछि Sync हुन्छ। पोस्ट गर्न इन्टरनेट चाहिन्छ।')}</p>
     <div className="invoice-list"><div className="invoice-lines-heading"><h3>{tx('बिल सूची',lang)}</h3><label style={{display:'flex',alignItems:'center',gap:8,fontSize:11}}>{tx('बिल प्रिन्ट ढाँचा',lang)}<select value={printTemplate} onChange={e=>setPrintTemplate(e.target.value)}><option value="professional">{tx('व्यावसायिक',lang)}</option><option value="classic">{tx('साधारण',lang)}</option><option value="thermal">{tx('थर्मल ८० मिमि',lang)}</option></select></label></div> {pendingDrafts.length>0&&<small>· {pendingDrafts.length} {tx('सिंक हुन बाँकी बिल',lang)}</small>}
       {loading?<p>Loading…</p>:<div className="table-wrap"><table><thead><tr><th>{tx('बिल नम्बर',lang)}</th><th>{tx('मिति',lang)}</th><th>{tx(type==='sales'||type==='sales_return'?'ग्राहक':'सप्लायर',lang)}</th><th>{tx('स्थिति',lang)}</th><th>{tx('करयोग्य रकम',lang)}</th><th>{tx('VAT रकम',lang)}</th><th>{tx('कुल जम्मा',lang)}</th><th>{tx('कार्य',lang)}</th></tr></thead><tbody>
-      {invoices.map(v=><tr key={v.id}><td>{v.invoice_number}</td><td>{v.invoice_date}</td><td>{contacts.find(c=>c.id===v.contact_id)?.name||'—'}</td><td>{v.status==='posted'?tx('पोस्ट भएको',lang):tx('ड्राफ्ट',lang)}</td><td>{money(v.taxable_amount)}</td><td>{money(v.vat_amount)}</td><td>{money(v.grand_total)}</td><td><div style={{display:'flex',gap:6}}><button type="button" className="lightbtn" onClick={()=>printInvoice(v)}>{tx('प्रिन्ट गर्नुहोस्',lang)}</button>{v.status==='draft'&&<><button type="button" className="lightbtn" disabled={postingId===v.id||deletingId===v.id} onClick={()=>postInvoice(v.id)}>{postingId===v.id?'…':tx('पोस्ट गर्नुहोस्',lang)}</button><button type="button" className="lightbtn" disabled={deletingId===v.id} onClick={()=>deleteInvoice(v)}>{deletingId===v.id?'…':tx('बिल मेटाउने',lang)}</button></>}</div></td></tr>)}
+      {invoices.map(v=><tr key={v.id}><td>{v.invoice_number}</td><td>{v.invoice_date}</td><td>{contacts.find(c=>c.id===v.contact_id)?.name||'—'}</td><td>{v.status==='posted'?tx('पोस्ट भएको',lang):v.status==='cancelled'?(lang==='en'?'Cancelled':'रद्द भएको'):tx('ड्राफ्ट',lang)}</td><td>{money(v.taxable_amount)}</td><td>{money(v.vat_amount)}</td><td>{money(v.grand_total)}</td><td><div style={{display:'flex',gap:6}}><button type="button" className="lightbtn" onClick={()=>printInvoice(v)}>{tx('प्रिन्ट गर्नुहोस्',lang)}</button>{v.status==='draft'&&<><button type="button" className="lightbtn" disabled={postingId===v.id||deletingId===v.id||cancellingId===v.id} onClick={()=>postInvoice(v.id)}>{postingId===v.id?'…':tx('पोस्ट गर्नुहोस्',lang)}</button><button type="button" className="lightbtn" disabled={deletingId===v.id||cancellingId===v.id} onClick={()=>cancelInvoiceDraft(v)}>{cancellingId===v.id?'…':(lang==='en'?'Cancel':'रद्द गर्नुहोस्')}</button><button type="button" className="lightbtn" disabled={deletingId===v.id||cancellingId===v.id} onClick={()=>deleteInvoice(v)}>{deletingId===v.id?'…':tx('बिल मेटाउने',lang)}</button></>}</div></td></tr>)}
       {pendingDrafts.map(v=><tr key={v.local_id}><td>{v.invoice_number}</td><td>{v.invoice_date}</td><td>{contacts.find(c=>c.id===v.contact_id)?.name||'—'}</td><td>{tx('सिंक हुन बाँकी',lang)}</td><td>{money(v.taxable_amount)}</td><td>{money(v.vat_amount)}</td><td>{money(v.grand_total)}</td><td><button type="button" className="lightbtn" disabled={deletingId===v.local_id} onClick={()=>deleteInvoice(v)}>{deletingId===v.local_id?'…':tx('बिल मेटाउने',lang)}</button></td></tr>)}
       {!invoices.length&&!pendingDrafts.length&&<tr><td colSpan="8">{tx('कुनै बिल छैन।',lang)}</td></tr>}
       </tbody></table></div>}
