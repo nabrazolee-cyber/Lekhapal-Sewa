@@ -127,6 +127,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     if(!voucher.debit_account||!voucher.credit_account||voucher.debit_account===voucher.credit_account||!Number.isFinite(amount)||amount<=0){setError('फरक दुई खाता र शून्यभन्दा बढी रकम छान्नुहोस्।');setSaving(false);return;}
     const debit=accounts.find(a=>a.id===voucher.debit_account),credit=accounts.find(a=>a.id===voucher.credit_account),party=contacts.find(c=>c.id===voucher.contact_id);
     const cashBank=a=>['SYS-CASH','SYS-BANK'].includes(a?.code);
+    if([debit?.code,credit?.code].some(code=>['SYS-AR','SYS-AP'].includes(code))&&!party){setError('Trade Receivables वा Trade Payables प्रयोग गर्दा सम्बन्धित ग्राहक / सप्लायर छान्नुहोस्।');setSaving(false);return;}
     if(voucher.voucher_type==='payment'){
       if(party&&(!['supplier','both'].includes(party.contact_type)||debit?.code!=='SYS-AP'||!cashBank(credit))){setError('सप्लायर भुक्तानीमा सप्लायर छानेर डेबिटमा Trade Payables र क्रेडिटमा Cash/Bank खाता छान्नुहोस्।');setSaving(false);return;}
       if(!party&&!cashBank(credit)){setError('भुक्तानी भौचरको क्रेडिट खाता Cash वा Bank हुनुपर्छ।');setSaving(false);return;}
