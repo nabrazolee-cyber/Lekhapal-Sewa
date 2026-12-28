@@ -49,3 +49,10 @@
 .dual-date-popover .rdp-root{--rdp-accent-color:#176b87;--rdp-accent-background-color:#e8f4f7;margin:0}
 .dual-date-popover .rdp-months{max-width:100%}
 @media(max-width:600px){.dual-date-popover{padding:7px}.dual-date-controls input{min-width:100%}}
+
+
+/* Bikram Sambat / Gregorian date picker, supported through BS 2100 */
+.dual-date-field .lekhapal-bikram-picker{width:100%;--bikram-accent:#1e526f;--bikram-font:Inter,'Noto Sans Devanagari',sans-serif;}
+.dual-date-field .bikram-picker__control{min-height:39px;width:100%;border-color:#dce4eb;}
+.dual-date-field .bikram-picker__input{font-size:11px;color:#243746;}
+.dual-date-field .bikram-picker__popover{max-width:min(100vw - 32px,360px);}
