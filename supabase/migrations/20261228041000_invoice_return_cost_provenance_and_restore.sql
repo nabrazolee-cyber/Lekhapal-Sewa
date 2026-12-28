@@ -1,4 +1,4 @@
--- Invoice-line provenance, stock costing and return-safe backup restore.
+-- Invoice-line provenance, stock costing, deterministic FIFO and return-safe backup restore.
 ALTER TABLE public.invoice_lines
   ADD COLUMN IF NOT EXISTS original_invoice_line_id uuid
   REFERENCES public.invoice_lines(id) ON DELETE SET NULL;
@@ -689,11 +689,9 @@ BEGIN
     END IF;
     RAISE EXCEPTION 'Invoice lines are immutable; only the posting routine can set the stock cost on a draft line';
   END IF;
-  IF TG_OP<>'INSERT' THEN
-    RAISE EXCEPTION 'Unsupported invoice line operation';
-  END IF;
-  SELECT business_id,status INTO v_business_id,v_status
-  FROM public.invoices WHERE id=NEW.invoice_id;
+  IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'Unsupported invoice line operation'; END IF;
+  IF NEW.cost_amount IS NOT NULL THEN RAISE EXCEPTION 'Stock cost is calculated by the server when the invoice is posted'; END IF;
+  SELECT business_id,status INTO v_business_id,v_status FROM public.invoices WHERE id=NEW.invoice_id;
   IF NOT FOUND OR v_business_id<>NEW.business_id THEN
     RAISE EXCEPTION 'Invoice line must belong to the same business as its invoice';
   END IF;
@@ -704,8 +702,7 @@ BEGIN
   IF NEW.original_invoice_line_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM public.invoice_lines source_line
     JOIN public.invoices source_invoice ON source_invoice.id=source_line.invoice_id
-    WHERE source_line.id=NEW.original_invoice_line_id
-      AND source_invoice.business_id=NEW.business_id
+    WHERE source_line.id=NEW.original_invoice_line_id AND source_invoice.business_id=NEW.business_id
   ) THEN RAISE EXCEPTION 'Original invoice line does not belong to this business'; END IF;
   v_expected_taxable:=round(NEW.quantity*NEW.rate,2)-NEW.discount_amount;
   v_expected_vat:=round(v_expected_taxable*NEW.vat_rate/100,2);
