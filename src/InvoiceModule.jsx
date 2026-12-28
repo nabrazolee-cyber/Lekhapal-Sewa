@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { queueInvoiceDraft, getPendingInvoiceDrafts, removePendingInvoiceDraft, saveBusinessSnapshot, getBusinessSnapshot } from './lib/offlineQueue.js';
+import { fetchAllRows } from './lib/fetchAllRows.js';
 import DualDateField from './DualDateField.jsx';
 
 const translations = {
@@ -48,7 +49,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       supabase.from('items').select('id,name,item_code,unit,item_type,sales_rate,purchase_rate,vat_applicable').eq('business_id',businessId).eq('is_active',true).order('name'),
       supabase.from('contacts').select('id,name,contact_type').eq('business_id',businessId).order('name'),
       supabase.from('fiscal_years').select('id,name,start_date,end_date,is_active').eq('business_id',businessId).order('start_date',{ascending:false}),
-      supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,contact_id,status,voucher_id,subtotal,discount_total,taxable_amount,vat_amount,grand_total,narration').eq('business_id',businessId).eq('invoice_type',type).order('invoice_date',{ascending:false}).limit(100)
+      fetchAllRows(supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,contact_id,status,voucher_id,subtotal,discount_total,taxable_amount,vat_amount,grand_total,narration').eq('business_id',businessId).eq('invoice_type',type).order('invoice_date',{ascending:false}).order('id',{ascending:false}))
     ]);
     const err=i.error||c.error||y.error||v.error;
     if(err)setError(tx('लोड गर्न सकिएन: ',lang)+err.message);
