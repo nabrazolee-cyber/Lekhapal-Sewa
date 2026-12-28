@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adToBs, bsToAd, formatBs, daysInBsMonth } from '@inicrea/bikram-sambat-core';
 import { fetchAllRows } from './lib/fetchAllRows.js';
+import { getBusinessSnapshot, saveBusinessSnapshot } from './lib/offlineQueue.js';
 import { nepalTodayIso } from './lib/nepalFiscalYear.js';
 
 const t = (ne,en,lang) => lang==='en'?en:ne;
@@ -55,6 +56,20 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
     if(!businessId||!supabase){setItems([]);setMoves([]);setAccounts([]);setEntries([]);setInvoices([]);return;}
     setLoading(true);setError('');
     try{
+      if(!navigator.onLine&&active==='vat'){
+        const snapshot=await getBusinessSnapshot(businessId);
+        const key=`${bsPeriod.year}-${bsPeriod.month}`;
+        const cached=snapshot?.vatPeriods?.[key];
+        if(cached){
+          setInvoices(cached.invoices||[]);
+          setSavedAt(cached.saved_at||'');
+          setSaveNote(t('अफलाइन प्रतिलिपिबाट VAT विवरण देखाइएको छ। इन्टरनेट आएपछि पुनः जाँच गरी सुरक्षित हुनेछ।','Showing the cached VAT period offline. It will be rechecked and saved after reconnecting.',lang));
+        }else{
+          setInvoices([]);setSavedAt('');
+          setSaveNote(t('यो VAT महिना अफलाइनमा लोड गरिएको छैन। एकपटक इन्टरनेटमा खोलेपछि अफलाइनमा पनि हेर्न सकिन्छ।','This VAT month has not been cached. Open it online once to make it available offline.',lang));
+        }
+        setLoading(false);return;
+      }
       if(active==='inventory'){
         const [i,m,b]=await Promise.all([
           supabase.from('items').select('id,name,item_code,unit,item_type,opening_stock,purchase_rate').eq('business_id',businessId).eq('item_type','goods').order('name'),
@@ -82,6 +97,11 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
         if(error)throw error;
         setInvoices(rows);
         setSaveNote('');setSavedAt('');
+        const cacheNow=new Date().toISOString();
+        try{
+          const snapshot=await getBusinessSnapshot(businessId);
+          await saveBusinessSnapshot({...snapshot,business_id:businessId,vatPeriods:{...(snapshot?.vatPeriods||{}),[`${bsPeriod.year}-${bsPeriod.month}`]:{invoices:rows,saved_at:cacheNow}}});
+        }catch{}
         const {data:authData,error:authError}=await supabase.auth.getUser();
         if(authError)throw authError;
         if(!authData?.user)throw new Error('Sign in is required to save this VAT period.');
@@ -132,7 +152,13 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
     }catch(e){setError(e.message||String(e));}
     setLoading(false);
   },[active,businessId,supabase,bsPeriod]);
-  useEffect(()=>{load();},[load]);
+  useEffect(()=>{
+    load();
+    const refresh=()=>load();
+    window.addEventListener('online',refresh);
+    window.addEventListener('lekhapal:offline-synced',refresh);
+    return()=>{window.removeEventListener('online',refresh);window.removeEventListener('lekhapal:offline-synced',refresh);};
+  },[load]);
   const stock = useMemo(()=>items.map(i=>{
     const ms=moves.filter(m=>m.item_id===i.id);
     const incoming=ms.reduce((s,m)=>s+Number(m.quantity_in||0),0);
