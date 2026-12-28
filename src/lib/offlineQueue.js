@@ -1,0 +1,104 @@
+import { openDB } from 'idb';
+const DB_NAME='lekhapal-offline-v1';
+const DB_VERSION=3;
+const dbPromise=openDB(DB_NAME,DB_VERSION,{
+ upgrade(db){
+  if(!db.objectStoreNames.contains('invoiceDrafts')){
+   const store=db.createObjectStore('invoiceDrafts',{keyPath:'local_id'});
+   store.createIndex('by_business','business_id');
+   store.createIndex('by_user','user_id');
+  }
+  if(!db.objectStoreNames.contains('masterDrafts')){const store=db.createObjectStore('masterDrafts',{keyPath:'local_id'});store.createIndex('by_business','business_id');store.createIndex('by_user','user_id');}
+  if(!db.objectStoreNames.contains('voucherDrafts')){const store=db.createObjectStore('voucherDrafts',{keyPath:'local_id'});store.createIndex('by_business','business_id');store.createIndex('by_user','user_id');}
+  if(!db.objectStoreNames.contains('snapshots'))db.createObjectStore('snapshots',{keyPath:'business_id'});
+ }
+});
+export async function queueInvoiceDraft(draft){const db=await dbPromise;await db.put('invoiceDrafts',draft);}
+export async function getPendingInvoiceDrafts(businessId,userId){
+ const db=await dbPromise;const all=await db.getAllFromIndex('invoiceDrafts','by_business',businessId);
+ return all.filter(x=>x.user_id===userId).sort((a,b)=>a.queued_at.localeCompare(b.queued_at));
+}
+export async function removePendingInvoiceDraft(localId){const db=await dbPromise;await db.delete('invoiceDrafts',localId);}
+export async function saveBusinessSnapshot(snapshot){const db=await dbPromise;await db.put('snapshots',snapshot);}
+export async function getBusinessSnapshot(businessId){const db=await dbPromise;return (await db.get('snapshots',businessId))??null;}
+
+export async function syncQueuedInvoiceDrafts(supabase,userId){
+ if(!supabase||!userId||!navigator.onLine)return {synced:0,remaining:0};
+ const db=await dbPromise;
+ const all=await db.getAll('invoiceDrafts');
+ const pending=all.filter(x=>x.user_id===userId);
+ let synced=0;
+ for(const draft of pending){
+  const {data:existing,error:lookupError}=await supabase.from('invoices').select('id')
+   .eq('business_id',draft.business_id).eq('invoice_type',draft.invoice_type).eq('invoice_number',draft.invoice_number).maybeSingle();
+  if(lookupError)continue;
+  if(existing){await db.delete('invoiceDrafts',draft.local_id);synced++;continue;}
+  const {error}=await supabase.rpc('create_invoice_draft',{
+   p_business_id:draft.business_id,p_fiscal_year_id:draft.fiscal_year_id,p_invoice_type:draft.invoice_type,
+   p_invoice_number:draft.invoice_number,p_invoice_date:draft.invoice_date,p_contact_id:draft.contact_id,
+   p_narration:draft.narration,p_lines:draft.lines
+  });
+  if(error)break;
+  await db.delete('invoiceDrafts',draft.local_id);synced++;
+ }
+ const remaining=(await db.getAll('invoiceDrafts')).filter(x=>x.user_id===userId).length;
+ return {synced,remaining};
+}
+
+export async function queueVoucherDraft(draft){const db=await dbPromise;await db.put('voucherDrafts',draft);}
+export async function getPendingVoucherDrafts(businessId,userId){const db=await dbPromise;return (await db.getAllFromIndex('voucherDrafts','by_business',businessId)).filter(x=>x.user_id===userId).sort((a,b)=>a.queued_at.localeCompare(b.queued_at));}
+export async function removePendingVoucherDraft(localId){const db=await dbPromise;await db.delete('voucherDrafts',localId);}
+export async function syncQueuedVoucherDrafts(supabase,userId){
+ if(!supabase||!userId||!navigator.onLine)return {synced:0,remaining:0};
+ const db=await dbPromise;const pending=(await db.getAll('voucherDrafts')).filter(x=>x.user_id===userId);let synced=0;
+ for(const draft of pending){
+  const {data:existing,error:lookupError}=await supabase.from('vouchers').select('id,status').eq('business_id',draft.business_id).eq('voucher_number',draft.voucher_number).maybeSingle();
+  if(lookupError)break;
+  const amount=Number(draft.amount);
+  let voucherId=existing?.id;
+  if(existing?.status==='posted'){await db.delete('voucherDrafts',draft.local_id);synced++;continue;}
+  if(!voucherId){
+   const {data:head,error:headError}=await supabase.from('vouchers').insert({
+    business_id:draft.business_id,fiscal_year_id:draft.fiscal_year_id,voucher_number:draft.voucher_number,
+    voucher_type:draft.voucher_type,voucher_date:draft.voucher_date,narration:draft.narration||null,
+    status:'draft',total_debit:amount,total_credit:amount
+   }).select('id').single();
+   if(headError)break;
+   voucherId=head.id;
+  }
+  const {data:existingLines,error:existingLinesError}=await supabase.from('voucher_lines').select('id,account_id,debit,credit,line_order').eq('voucher_id',voucherId);
+  if(existingLinesError)break;
+  if(!existingLines?.length){
+   const lines=[
+    {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.debit_account,debit:amount,credit:0,line_order:1,description:draft.narration||null},
+    {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.credit_account,debit:0,credit:amount,line_order:2,description:draft.narration||null}
+   ];
+   const {error:lineError}=await supabase.from('voucher_lines').insert(lines);
+   if(lineError)break;
+  }else if(existingLines.length!==2||!existingLines.some(x=>x.account_id===draft.debit_account&&Number(x.debit)===amount&&Number(x.credit)===0)||!existingLines.some(x=>x.account_id===draft.credit_account&&Number(x.credit)===amount&&Number(x.debit)===0))break;
+  const {error:postError}=await supabase.from('vouchers').update({status:'posted'}).eq('id',voucherId).eq('business_id',draft.business_id);
+  if(postError)break;
+  await db.delete('voucherDrafts',draft.local_id);synced++;
+ }
+ const remaining=(await db.getAll('voucherDrafts')).filter(x=>x.user_id===userId).length;
+ return {synced,remaining};
+}
+
+export async function queueMasterDraft(draft){const db=await dbPromise;await db.put('masterDrafts',draft);}
+export async function syncQueuedMasterDrafts(supabase,userId){
+ if(!supabase||!userId||!navigator.onLine)return {synced:0,remaining:0};
+ const allowed=['accounts','contacts','items'];
+ const db=await dbPromise;const pending=(await db.getAll('masterDrafts')).filter(x=>x.user_id===userId).sort((a,b)=>a.queued_at.localeCompare(b.queued_at));let synced=0;
+ for(const draft of pending){
+  if(!allowed.includes(draft.table))continue;
+  const {data:existing,error:lookupError}=await supabase.from(draft.table).select('id').eq('id',draft.payload.id).maybeSingle();
+  if(lookupError)continue;
+  if(!existing){
+   const {error}=await supabase.from(draft.table).insert(draft.payload);
+   if(error)continue;
+  }
+  await db.delete('masterDrafts',draft.local_id);synced++;
+ }
+ const remaining=(await db.getAll('masterDrafts')).filter(x=>x.user_id===userId).length;
+ return {synced,remaining};
+}
