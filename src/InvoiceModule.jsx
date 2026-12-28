@@ -121,7 +121,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       .filter(line=>line.item_id&&line.remaining>0);
     setOriginalInvoiceLines(available);
     setLines(available.map(line=>({item_id:line.item_id,description:line.description,unit:line.unit||'pcs',
-      quantity:String(line.remaining),rate:String(line.rate),discount_amount:String(line.discount_amount||0),vat_rate:String(line.vat_rate||0)})));
+      quantity:String(line.remaining),max_quantity:String(line.remaining),rate:String(line.rate),discount_amount:String(line.discount_amount||0),vat_rate:String(line.vat_rate||0)})));
     const original=originalInvoices.find(x=>x.id===id);
     if(original)setContactId(original.contact_id||'');
     if(!available.length)setError(lang==='en'?'No returnable item quantities remain on this invoice.':'यस बिलमा फिर्ता गर्न बाँकी सामान छैन।');
@@ -241,7 +241,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
         {lines.map((l,index)=><div className="invoice-line" key={index}>
           <label>{tx('सामान / सेवा',lang)}<select value={l.item_id} onChange={e=>selectItem(index,e.target.value)} disabled={returnMode}><option value="">{tx('हातैले विवरण लेख्नुहोस्',lang)}</option>{items.map(it=><option key={it.id} value={it.id}>{it.item_code?it.item_code+' · ':''}{it.name}</option>)}</select></label>
           <label>{tx('विवरण',lang)}<input required value={l.description} onChange={e=>updateLine(index,{description:e.target.value,item_id:''})} disabled={returnMode}/></label>
-          <label>{tx('मात्रा',lang)}<input type="number" min="0.0001" step="0.0001" required value={l.quantity} onChange={e=>updateLine(index,{quantity:e.target.value})}/></label>
+          <label>{tx('मात्रा',lang)}<input type="number" min="0.0001" max={returnMode?l.max_quantity:undefined} step="0.0001" required value={l.quantity} onChange={e=>updateLine(index,{quantity:e.target.value})}/></label>
           <label>{tx('एकाइ',lang)}<input value={l.unit} onChange={e=>updateLine(index,{unit:e.target.value})}/></label>
           <label>{tx('दर',lang)}<input type="number" min="0" step="0.01" required value={l.rate} onChange={e=>updateLine(index,{rate:e.target.value})} disabled={returnMode}/></label>
           <label>{tx('छुट',lang)}<input type="number" min="0" step="0.01" value={l.discount_amount} onChange={e=>updateLine(index,{discount_amount:e.target.value})} disabled={returnMode}/></label>
