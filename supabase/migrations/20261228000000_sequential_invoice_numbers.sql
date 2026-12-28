@@ -28,9 +28,18 @@ create table if not exists private.invoice_number_counters (
 );
 alter table private.invoice_number_counters enable row level security;
 revoke all on private.invoice_number_counters from public, anon, authenticated;
-
-create unique index if not exists invoices_business_type_number_uidx
-  on public.invoices (business_id, invoice_type, invoice_number);
+grant usage on schema private to authenticated;
+grant select,insert,update on private.invoice_number_counters to authenticated;
+drop policy if exists invoice_number_counters_member_select on private.invoice_number_counters;
+drop policy if exists invoice_number_counters_member_insert on private.invoice_number_counters;
+drop policy if exists invoice_number_counters_member_update on private.invoice_number_counters;
+create policy invoice_number_counters_member_select on private.invoice_number_counters
+  for select to authenticated using (public.is_business_member(business_id));
+create policy invoice_number_counters_member_insert on private.invoice_number_counters
+  for insert to authenticated with check (public.is_business_member(business_id));
+create policy invoice_number_counters_member_update on private.invoice_number_counters
+  for update to authenticated using (public.is_business_member(business_id))
+  with check (public.is_business_member(business_id));
 
 create or replace function private.format_invoice_number(p_business_id uuid,p_invoice_type text,p_number bigint)
 returns text
@@ -77,11 +86,12 @@ begin
 end;
 $function$;
 revoke all on function private.format_invoice_number(uuid,text,bigint) from public,anon,authenticated;
+grant execute on function private.format_invoice_number(uuid,text,bigint) to authenticated;
 
 create or replace function public.reserve_invoice_number(p_business_id uuid,p_invoice_type text)
 returns text
 language plpgsql
-security definer
+security invoker
 set search_path=''
 as $function$
 declare v_next bigint;
@@ -103,7 +113,7 @@ grant execute on function public.reserve_invoice_number(uuid,text) to authentica
 create or replace function public.preview_invoice_number(p_business_id uuid,p_invoice_type text)
 returns text
 language plpgsql
-security definer
+security invoker
 set search_path=''
 as $function$
 declare v_next bigint;
