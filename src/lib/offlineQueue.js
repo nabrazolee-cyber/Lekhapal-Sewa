@@ -33,18 +33,29 @@ export async function syncQueuedInvoiceDrafts(supabase,userId){
    .eq('business_id',draft.business_id).eq('invoice_type',draft.invoice_type).eq('invoice_number',draft.invoice_number).maybeSingle();
   if(lookupError)continue;
   if(existing){await db.delete('invoiceDrafts',draft.local_id);synced++;continue;}
-  const {data:reservedNumber,error:reserveError}=await supabase.rpc('reserve_invoice_number',{
-   p_business_id:draft.business_id,p_invoice_type:draft.invoice_type
-  });
-  if(reserveError||!reservedNumber)break;
-  const syncDraft={...draft,invoice_number:reservedNumber};
-  await db.put('invoiceDrafts',syncDraft);
-  const {error}=await supabase.rpc('create_invoice_draft',{
-   p_business_id:syncDraft.business_id,p_fiscal_year_id:syncDraft.fiscal_year_id,p_invoice_type:syncDraft.invoice_type,
-   p_invoice_number:syncDraft.invoice_number,p_invoice_date:syncDraft.invoice_date,p_contact_id:syncDraft.contact_id,
-   p_narration:syncDraft.narration,p_lines:syncDraft.lines
-  });
-  if(error)break;
+  let syncError=null;
+  if(draft.invoice_type==='sales_return'||draft.invoice_type==='purchase_return'){
+   const {error}=await supabase.rpc('create_invoice_return_draft',{
+    p_business_id:draft.business_id,p_fiscal_year_id:draft.fiscal_year_id,p_invoice_type:draft.invoice_type,
+    p_invoice_date:draft.invoice_date,p_contact_id:draft.contact_id,p_narration:draft.narration,
+    p_lines:draft.lines,p_original_invoice_id:draft.original_invoice_id
+   });
+   syncError=error;
+  }else{
+   const {data:reservedNumber,error:reserveError}=await supabase.rpc('reserve_invoice_number',{
+    p_business_id:draft.business_id,p_invoice_type:draft.invoice_type
+   });
+   if(reserveError||!reservedNumber)break;
+   const syncDraft={...draft,invoice_number:reservedNumber};
+   await db.put('invoiceDrafts',syncDraft);
+   const {error}=await supabase.rpc('create_invoice_draft',{
+    p_business_id:syncDraft.business_id,p_fiscal_year_id:syncDraft.fiscal_year_id,p_invoice_type:syncDraft.invoice_type,
+    p_invoice_number:syncDraft.invoice_number,p_invoice_date:syncDraft.invoice_date,p_contact_id:syncDraft.contact_id,
+    p_narration:syncDraft.narration,p_lines:syncDraft.lines
+   });
+   syncError=error;
+  }
+  if(syncError)break;
   await db.delete('invoiceDrafts',draft.local_id);synced++;
  }
  const remaining=(await db.getAll('invoiceDrafts')).filter(x=>x.user_id===userId).length;
