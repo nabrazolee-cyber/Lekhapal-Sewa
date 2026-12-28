@@ -1,6 +1,7 @@
 import { useCallback,useEffect,useMemo,useState } from 'react';
 import { nepalTodayIso } from './lib/nepalFiscalYear.js';
 import { adToBs } from '@inicrea/bikram-sambat-core';
+import DualDateField from './DualDateField.jsx';
 
 const tx=(ne,en,lang)=>lang==='en'?en:ne;
 const money=n=>new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
@@ -133,8 +134,8 @@ export default function SalesDocumentsModule({businessId,supabase,lang='ne'}){
     <div className="form-grid">
      <label>{tx('कागजात प्रकार','Document Type',lang)}<select value={docType} onChange={e=>setDocType(e.target.value)}><option value="quotation">कोटेशन / Quotation</option><option value="sales_order">बिक्री अर्डर / Sales Order</option><option value="delivery_challan">डेलिभरी चालान / Delivery Challan</option></select></label>
      <label>{tx('आर्थिक वर्ष','Fiscal Year',lang)}<select value={fiscalYearId} onChange={e=>setFiscalYearId(e.target.value)} required>{years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}</select></label>
-     <label>{tx('मिति','Date',lang)}<input type="date" value={documentDate} min={selectedYear?.start_date} max={selectedYear?.end_date} onChange={e=>setDocumentDate(e.target.value)} required/></label>
-     {docType==='quotation'&&<label>{tx('मान्य रहने मिति','Valid Until',lang)}<input type="date" min={documentDate} value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label>}
+     <DualDateField label={tx('मिति','Date',lang)} value={documentDate} min={selectedYear?.start_date} max={selectedYear?.end_date} onChange={setDocumentDate} lang={lang} required/>
+     {docType==='quotation'&&<DualDateField label={tx('मान्य रहने मिति','Valid Until',lang)} min={documentDate} max={selectedYear?.end_date} value={validUntil} onChange={setValidUntil} lang={lang}/>
      <label>{tx('ग्राहक','Customer',lang)}<select value={contactId} onChange={e=>setContactId(e.target.value)}><option value="">{tx('ग्राहक छान्नुहोस्','Select customer',lang)}</option>{contacts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
      <label>{tx('कैफियत','Notes',lang)}<input value={narration} onChange={e=>setNarration(e.target.value)} placeholder={tx('थप विवरण','Additional details',lang)}/></label>
     </div>
