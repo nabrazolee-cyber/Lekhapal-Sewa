@@ -1,7 +1,13 @@
 import { adToBs, getNepaliFiscalYear } from '@inicrea/bikram-sambat-core';
 
+export function nepalTodayIso(referenceDate=new Date()){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(referenceDate);
+  const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 export function currentNepalFiscalYear(referenceDate=new Date()){
-  const bsDate=adToBs(referenceDate);
+  const bsDate=adToBs(nepalTodayIso(referenceDate));
   const fiscal=getNepaliFiscalYear(bsDate);
   return {
     year:fiscal.bsYear,
