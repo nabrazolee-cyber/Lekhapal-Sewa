@@ -85,6 +85,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
   },[businessId,supabase,type,baseType,lang]);
   useEffect(()=>{setContactId('');setFiscalYearId('');setInvoiceNumber('');setNarration('');setLines([newLine()]);setOriginalInvoiceId('');setOriginalInvoiceLines([]);setReturnMode(false);},[businessId,baseType]);
   useEffect(()=>{setInvoiceNumber('');setOriginalInvoiceId('');setOriginalInvoiceLines([]);},[businessId,type]);
+  useEffect(()=>{setInvoiceNumber('');},[fiscalYearId]);
   useEffect(()=>{load();},[load]);
 
   const allowedContacts=contacts.filter(c=>c.contact_type===((type==='sales'||type==='sales_return')?'customer':'supplier')||c.contact_type==='both');
