@@ -90,7 +90,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     setLoading(false);
   },[businessId,supabase,type,baseType,lang]);
   useEffect(()=>{setContactId('');setFiscalYearId('');setInvoiceNumber('');setNarration('');setLines([newLine()]);setOriginalInvoiceId('');setOriginalInvoiceLines([]);setReturnMode(false);},[businessId,baseType]);
-  useEffect(()=>{setInvoiceNumber('');setOriginalInvoiceId('');setOriginalInvoiceLines([]);},[businessId,type]);
+  useEffect(()=>{setInvoiceNumber('');setOriginalInvoiceId('');setOriginalInvoiceLines([]);setItemSearch('');},[businessId,type]);
   useEffect(()=>{setInvoiceNumber('');},[fiscalYearId]);
   useEffect(()=>{load();},[load]);
 
