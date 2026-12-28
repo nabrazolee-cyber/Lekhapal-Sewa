@@ -25,8 +25,8 @@ jobs:
           node-version: 22
       - name: Build app
         env:
-          VITE_SUPABASE_URL: https://lsurbhcnlulryendsmey.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable__dhphZfRiVhjbVoirHWOvg_HjYybzkR
+          VITE_SUPABASE_URL: https://wxxicucxhtmsfhscsefv.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_e0oqmY0w04g0WpuJoKpuoA_rO_YDZxL
         run: |
           npm install --no-audit --no-fund
           npm run build
