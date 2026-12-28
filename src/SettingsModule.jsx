@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import DualDateField from './DualDateField.jsx';
-import { currentNepalFiscalYear } from './lib/nepalFiscalYear.js';
+import { currentNepalFiscalYear, validateNepalFiscalYear } from './lib/nepalFiscalYear.js';
 
 const t=(ne,en,lang)=>lang==='en'?en:ne;
 export default function SettingsModule({businessId,supabase,lang='ne'}){
@@ -37,6 +37,15 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
   async function addYear(e){
     e.preventDefault();setSaving(true);setError('');setMessage('');
     if(yearForm.start_date>yearForm.end_date){setError(t('सुरु मिति अन्तिम मितिभन्दा पछाडि हुन मिल्दैन।','Start date must not be after end date.',lang));setSaving(false);return;}
+    const fiscalError=validateNepalFiscalYear(yearForm.name,yearForm.start_date,yearForm.end_date);
+    if(fiscalError){
+      const messages={
+        start:t('नेपाली आर्थिक वर्ष श्रावण १ गतेबाट सुरु हुनुपर्छ।','A Nepal fiscal year must start on 1 Shrawan. ',lang),
+        range:t('अन्तिम मिति अर्को वर्षको आषाढ मसान्त हुनुपर्छ र सुरु/अन्तिम मिति पूरा आर्थिक वर्षसँग मिल्नुपर्छ।','The end date must be the last day of Ashadh in the following year.',lang),
+        name:t('आर्थिक वर्षको नाम मितिअनुसार हुनुपर्छ (जस्तै २०८३/८४)।','Fiscal year name must match its dates (for example 2083/84).',lang)
+      };
+      setError(messages[fiscalError]);setSaving(false);return;
+    }
     const overlap=years.some(y=>yearForm.start_date<=y.end_date&&yearForm.end_date>=y.start_date);
     if(overlap){setError(t('यो मिति दायरा अर्को आर्थिक वर्षसँग जुध्छ।','This date range overlaps another fiscal year.',lang));setSaving(false);return;}
     const {data,error}=await supabase.from('fiscal_years').insert({
