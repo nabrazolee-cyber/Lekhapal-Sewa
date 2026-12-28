@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import DualDateField from './DualDateField.jsx';
 import { currentNepalFiscalYear, validateNepalFiscalYear } from './lib/nepalFiscalYear.js';
 import { adToBs, formatBs } from '@inicrea/bikram-sambat-core';
+import { fetchAllRows } from './lib/fetchAllRows.js';
 const displayDualDate=(value,lang)=>{try{return <span className="settings-dual-date"><b>{formatBs(adToBs(value),'YYYY-MM-DD',{locale:lang==='en'?'en':'ne'})}</b><small>{value}</small></span>;}catch{return value||'—';}};
 
 const t=(ne,en,lang)=>lang==='en'?en:ne;
@@ -122,7 +123,7 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
             const tables=['fiscal_years','accounts','contacts','items','vouchers','voucher_lines','invoices','invoice_lines','stock_movements','vat_monthly_summaries','bank_reconciliations','bank_statement_lines'];
             const records={};
             for(const table of tables){
-              const {data,error}=await supabase.from(table).select('*').eq('business_id',businessId);
+              const {data,error}=await fetchAllRows(supabase.from(table).select('*').eq('business_id',businessId).order('id'));
               if(error)throw error;
               records[table]=data||[];
             }
