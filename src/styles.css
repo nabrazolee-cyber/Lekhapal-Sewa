@@ -150,3 +150,10 @@ button:focus-visible{outline:3px solid #d5b26f80;outline-offset:2px}
 
 
 .dual-date-field{display:grid;gap:6px;min-width:0}.dual-date-label{font-size:11px;font-weight:700;color:#36566a}.dual-date-input-wrap{position:relative;display:flex;align-items:center}.dual-date-input{width:100%;min-height:42px;padding:9px 42px 9px 12px;border:1px solid #cbd9e2;border-radius:8px;background:#fff;color:#18384d;font:inherit;font-size:12px;box-shadow:0 1px 2px #173b5708}.dual-date-input:focus{outline:none;border-color:#4f89a6;box-shadow:0 0 0 3px #4f89a619}.dual-date-input:disabled{background:#f2f5f7;color:#7c8c96;cursor:not-allowed}.dual-date-input::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.78}.dual-date-calendar-mark{position:absolute;right:13px;color:#52758a;pointer-events:none;font-size:16px}.dual-date-meta{display:flex;flex-wrap:wrap;gap:7px 14px;align-items:center;font-size:10px;color:#5b7180}.dual-date-bs{color:#1d5878;background:#edf5f8;border:1px solid #dceaf0;border-radius:6px;padding:5px 8px}.dual-date-ad{color:#687d89}.dual-date-hint{font-size:9px;color:#8797a1;line-height:1.5}.settings-dual-date{display:grid;gap:3px}.settings-dual-date b{font-size:10px;color:#315b73}.settings-dual-date small{font-size:9px;color:#83929c}
+
+/* Minimal date field: one input and one quiet BS equivalent */
+.dual-date-field.compact{gap:4px}
+.dual-date-field.compact .dual-date-label{margin:0;font-size:11px}
+.dual-date-field.compact .dual-date-input{min-height:38px;padding:7px 10px;border:1px solid #d5dee5;border-radius:6px;font-size:12px;box-shadow:none}
+.dual-date-field.compact .dual-date-input:focus{border-color:#668da4;box-shadow:0 0 0 2px #668da41a}
+.dual-date-bs-line{font-size:10px;line-height:1.25;color:#758792;padding-left:2px}
