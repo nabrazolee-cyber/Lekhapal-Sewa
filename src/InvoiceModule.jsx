@@ -116,7 +116,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     const {data:returns,error:returnError}=await supabase.from('invoices')
       .select('id').eq('original_invoice_id',id).eq('invoice_type',type).eq('status','posted').eq('business_id',businessId);
     if(returnError){setError(returnError.message);return;}
-    const returnIds=(returns||[]).map(x=>x.id);let used={};
+    const returnIds=(returns||[]).map(x=>x.id);let used={},usedDiscount={};
     if(returnIds.length){
       const {data:returnedLines,error:linesError}=await supabase.from('invoice_lines')
         .select('original_invoice_line_id,item_id,quantity,unit,rate,discount_amount,vat_rate').eq('business_id',businessId).in('invoice_id',returnIds);
