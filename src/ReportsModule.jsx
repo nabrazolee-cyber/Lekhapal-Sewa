@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import DualDateField from './DualDateField.jsx';
 import { adToBs } from '@inicrea/bikram-sambat-core';
+import { fetchAllRows } from './lib/fetchAllRows.js';
 
 const money=n=>new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
 const types={asset:['सम्पत्ति','Asset'],liability:['दायित्व','Liability'],equity:['पूँजी','Equity'],income:['आम्दानी','Income'],expense:['खर्च','Expense']};
@@ -16,7 +17,7 @@ export default function ReportsModule({businessId,supabase,lang='ne'}){
   if(!businessId||!supabase){setAccounts([]);setLines([]);return;}
   setLoading(true);setError('');
   try{
-   const a=await supabase.from('accounts').select('id,code,name,account_type,opening_balance,opening_balance_side').eq('business_id',businessId).eq('is_active',true).order('code');
+   const a=await fetchAllRows(supabase.from('accounts').select('id,code,name,account_type,opening_balance,opening_balance_side').eq('business_id',businessId).eq('is_active',true).order('code').order('id'));
    if(a.error)throw a.error;
    const vouchers=[];
    for(let offset=0;;offset+=1000){
