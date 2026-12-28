@@ -38,7 +38,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     if(!businessId||!supabase||invoiceNumber)return;
     let cancelled=false;
     if(!navigator.onLine){const cached=localStorage.getItem(invoiceNumberStorageKey);if(cached)setInvoiceNumber(cached);else setError(tx('अफलाइनमा नयाँ बिल नम्बर लिन पहिले एकपटक अनलाइन हुनुहोस्।',lang));return()=>{cancelled=true;};}
-    supabase.rpc('reserve_invoice_number',{p_business_id:businessId,p_invoice_type:type}).then(({data,error})=>{
+    supabase.rpc('preview_invoice_number',{p_business_id:businessId,p_invoice_type:type}).then(({data,error})=>{
       if(cancelled)return;
       if(error)setError(tx('बिल नम्बर लिन सकिएन: ',lang)+error.message);
       else if(data){setInvoiceNumber(data);localStorage.setItem(invoiceNumberStorageKey,data);}
@@ -152,17 +152,17 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       const localDraft={local_id:crypto.randomUUID(),business_id:businessId,user_id:userId,invoice_type:type,fiscal_year_id:fiscalYearId,invoice_number:invoiceNumber.trim(),invoice_date:invoiceDate,contact_id:contactId,narration,lines:payload,subtotal:totals.subtotal,discount_total:totals.discount,taxable_amount:totals.taxable,vat_amount:totals.vat,grand_total:totals.total,queued_at:new Date().toISOString()};
       await queueInvoiceDraft(localDraft);
       setPendingDrafts(old=>[...old,localDraft]);const nextLocalNumber=incrementInvoiceNumber(invoiceNumber.trim());setInvoiceNumber(nextLocalNumber);localStorage.setItem(invoiceNumberStorageKey,nextLocalNumber);setMessage((lang==='en'?'Invoice saved on this device. It will sync when online; print after sync.':'बिल यस उपकरणमा सुरक्षित भयो। इन्टरनेट आएपछि Sync हुन्छ; Sync भएपछि प्रिन्ट गर्नुहोस्।'));closePrintWindow();
-      setInvoiceNumber('');setNarration('');setLines([newLine()]);
+      setNarration('');setLines([newLine()]);
     };
     if(!navigator.onLine){
       try{await queueLocally();}catch(err){setError(err.message);}
       setSaving(false);return;
     }
-    const {data,error}=await supabase.rpc('create_invoice_draft',{p_business_id:businessId,p_fiscal_year_id:fiscalYearId,p_invoice_type:type,p_invoice_number:invoiceNumber.trim(),p_invoice_date:invoiceDate,p_contact_id:contactId,p_narration:narration,p_lines:payload});
+    const {data,error}=await supabase.rpc('create_invoice_draft',{p_business_id:businessId,p_fiscal_year_id:fiscalYearId,p_invoice_type:type,p_invoice_number:'',p_invoice_date:invoiceDate,p_contact_id:contactId,p_narration:narration,p_lines:payload});
     if(error){
       if(!navigator.onLine){try{await queueLocally();}catch(err){setError(err.message);}}
       else setError(tx('सुरक्षित गर्न सकिएन: ',lang)+error.message);
-    } else{setMessage(tx('सुरक्षित भयो।',lang));setInvoiceNumber('');setNarration('');setLines([newLine()]);if(shouldPrint){const {data:created,error:findError}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,contact_id,status,voucher_id,subtotal,discount_total,taxable_amount,vat_amount,grand_total,narration').eq('business_id',businessId).eq('invoice_number',invoiceNumber.trim()).eq('invoice_type',type).single();if(findError||!created){closePrintWindow();setError((lang==='en'?'Saved, but could not load the bill for printing: ':'बिल सुरक्षित भयो तर प्रिन्टका लागि लोड गर्न सकिएन: ')+(findError?.message||''));}else await printInvoice(created,printWindow);}await load();}
+    } else{setMessage(tx('सुरक्षित भयो।',lang));setInvoiceNumber('');setNarration('');setLines([newLine()]);if(shouldPrint){const {data:created,error:findError}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,contact_id,status,voucher_id,subtotal,discount_total,taxable_amount,vat_amount,grand_total,narration').eq('id',data).eq('business_id',businessId).single();if(findError||!created){closePrintWindow();setError((lang==='en'?'Saved, but could not load the bill for printing: ':'बिल सुरक्षित भयो तर प्रिन्टका लागि लोड गर्न सकिएन: ')+(findError?.message||''));}else await printInvoice(created,printWindow);}await load();}
     setSaving(false);
   }
   if(!businessId)return <div className="panel module"><h2>{lang==='en'?'Select a business first':'पहिले व्यवसाय छान्नुहोस्'}</h2></div>;
