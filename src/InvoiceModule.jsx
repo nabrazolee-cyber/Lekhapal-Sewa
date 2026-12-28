@@ -44,6 +44,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
   const [invoiceNumber,setInvoiceNumber]=useState('');
   const [narration,setNarration]=useState('');
   const [lines,setLines]=useState([newLine()]);
+  const [itemSearch,setItemSearch]=useState('');
   const invoiceNumberStorageKey=`lekhapal-invoice-number-${businessId}-${fiscalYearId||'no-fy'}-${type}`;
   useEffect(()=>{
     if(!businessId||!supabase||!fiscalYearId||invoiceNumber)return;
@@ -157,6 +158,21 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     const item=items.find(x=>x.id===itemId);
     if(!item){updateLine(index,{item_id:'',description:'',unit:'pcs',rate:'0',vat_rate:'13'});return;}
     updateLine(index,{item_id:item.id,description:item.name,unit:item.unit,rate:String(type==='sales'||type==='sales_return'?item.sales_rate:item.purchase_rate),vat_rate:item.vat_applicable?'13':'0'});
+  }
+  function addItemFromSearch(){
+    const query=itemSearch.trim().toLocaleLowerCase();
+    if(!query)return;
+    const item=items.find(x=>String(x.item_code||'').trim().toLocaleLowerCase()===query)
+      ||items.find(x=>String(x.name||'').trim().toLocaleLowerCase()===query)
+      ||items.find(x=>String(x.item_code||'').toLocaleLowerCase().includes(query)||String(x.name||'').toLocaleLowerCase().includes(query));
+    if(!item){setError(lang==='en'?'No item matches that code or name.':'यो कोड वा नामको सामान भेटिएन।');return;}
+    const selected={item_id:item.id,description:item.name,unit:item.unit||'pcs',quantity:'1',rate:String(type==='sales'||type==='sales_return'?item.sales_rate:item.purchase_rate),discount_amount:'0',vat_rate:item.vat_applicable?'13':'0'};
+    setLines(old=>{
+      const blank=old.findIndex(line=>!line.item_id&&!line.description.trim());
+      if(blank<0)return [...old,selected];
+      return old.map((line,index)=>index===blank?selected:line);
+    });
+    setItemSearch('');setError('');
   }
   useEffect(()=>{const refresh=()=>load();window.addEventListener('lekhapal:offline-synced',refresh);return()=>window.removeEventListener('lekhapal:offline-synced',refresh);},[load]);
 
@@ -302,8 +318,9 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       <label>{tx('आर्थिक वर्ष',lang)}<select required value={fiscalYearId} onChange={e=>setFiscalYearId(e.target.value)}><option value="">{tx('छान्नुहोस्',lang)}</option>{years.map(y=><option key={y.id} value={y.id}>{y.name} ({y.start_date} – {y.end_date})</option>)}</select></label>
       <div className="invoice-lines">
         <div className="invoice-lines-heading"><h3>{tx('सामान / सेवा',lang)}</h3><button type="button" className="lightbtn" disabled={returnMode} onClick={()=>setLines(old=>[...old,newLine()])}>+ {tx('लाइन थप्नुहोस्',lang)}</button></div>
+        {!returnMode&&<div className="invoice-item-search"><label>{lang==='en'?'Find item / Scan barcode':'सामान खोज्नुहोस् / Barcode Scan'}<input value={itemSearch} onChange={e=>setItemSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addItemFromSearch();}}} placeholder={lang==='en'?'Type item name or scan item code, then press Enter':'सामानको नाम लेख्नुहोस् वा Barcode Scan गरी Enter थिच्नुहोस्'} list="invoice-item-suggestions" autoComplete="off"/></label><datalist id="invoice-item-suggestions">{items.filter(it=>{const q=itemSearch.trim().toLocaleLowerCase();return q&&(String(it.name||'').toLocaleLowerCase().includes(q)||String(it.item_code||'').toLocaleLowerCase().includes(q));}).slice(0,20).map(it=><option key={it.id} value={it.item_code||it.name}>{it.item_code?it.item_code+' · ':''}{it.name}</option>)}</datalist><button type="button" className="lightbtn" onClick={addItemFromSearch}>{lang==='en'?'Add item':'सामान थप्नुहोस्'}</button></div>}
         {lines.map((l,index)=><div className="invoice-line" key={index}>
-          <label>{tx('सामान / सेवा',lang)}<select value={l.item_id} onChange={e=>selectItem(index,e.target.value)} disabled={returnMode}><option value="">{tx('हातैले विवरण लेख्नुहोस्',lang)}</option>{items.map(it=><option key={it.id} value={it.id}>{it.item_code?it.item_code+' · ':''}{it.name}</option>)}</select></label>
+          <label>{tx('सामान / सेवा',lang)}<select value={l.item_id} onChange={e=>selectItem(index,e.target.value)} disabled={returnMode}><option value="">{tx('हातैले विवरण लेख्नुहोस्',lang)}</option>{items.filter(it=>{const q=itemSearch.trim().toLocaleLowerCase();return !q||String(it.name||'').toLocaleLowerCase().includes(q)||String(it.item_code||'').toLocaleLowerCase().includes(q)||it.id===l.item_id;}).map(it=><option key={it.id} value={it.id}>{it.item_code?it.item_code+' · ':''}{it.name}</option>)}</select></label>
           <label>{tx('विवरण',lang)}<input required value={l.description} onChange={e=>updateLine(index,{description:e.target.value,item_id:''})} disabled={returnMode}/></label>
           <label>{tx('मात्रा',lang)}<input type="number" min="0.0001" max={returnMode?l.max_quantity:undefined} step="0.0001" required value={l.quantity} onChange={e=>updateLine(index,{quantity:e.target.value,...(returnMode?{discount_amount:(Number(e.target.value||0)*Number(l.discount_per_unit||0)).toFixed(2)}:{})})}/></label>
           <label>{tx('एकाइ',lang)}<input value={l.unit} onChange={e=>updateLine(index,{unit:e.target.value})} disabled={returnMode}/></label>
