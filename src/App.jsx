@@ -3,6 +3,7 @@ import { supabase, supabaseReady } from './lib/supabase.js';
 import Accounting from './Accounting.jsx';
 import ReportsModule from './ReportsModule.jsx';
 import InvoiceModule from './InvoiceModule.jsx';
+import SalesDocumentsModule from './SalesDocumentsModule.jsx';
 import OperationsModule from './OperationsModule.jsx';
 import SettingsModule from './SettingsModule.jsx';
 import UsersModule from './UsersModule.jsx';
@@ -17,6 +18,7 @@ const nav = [
   ['items','सामान तथा सेवा','Items & Services'],
   ['vouchers','भौचर','Vouchers'],
   ['sales','बिक्री','Sales'],
+  ['salesdocs','कोटेशन / अर्डर / चालान','Quotation / Order / Challan'],
   ['purchase','खरिद','Purchase'],
   ['inventory','स्टक','Inventory'],
   ['cashbank','नगद तथा बैंक','Cash & Bank'],
@@ -166,7 +168,8 @@ export default function App(){
         {['inventory','cashbank','vat'].includes(active)&&<OperationsModule active={active} businessId={current} supabase={supabase} lang={lang}/>}
         {active==='reports'&&<ReportsModule businessId={current} supabase={supabase} lang={lang}/>}
         {active==='settings'&&<SettingsModule businessId={current} supabase={supabase} lang={lang}/>}
-        {['sales','purchase'].includes(active)&&<InvoiceModule active={active} businessId={current} supabase={supabase} lang={lang}/>} 
+        {['sales','purchase'].includes(active)&&<InvoiceModule active={active} businessId={current} supabase={supabase} lang={lang}/>}
+        {active==='salesdocs'&&<SalesDocumentsModule businessId={current} supabase={supabase} lang={lang}/>} 
         {active==='users'&&<UsersModule businessId={current} supabase={supabase} lang={lang}/>}
         {(!session||notice)&&<div className="panel auth">{!session&&<><div><h3>{appText('प्रयोगकर्ता लगइन',lang)}</h3><p>{appText('आफ्नो खाताबाट लगइन गर्नुहोस्।',lang)}</p></div><div className="auth-actions"><form onSubmit={login}><input type="email" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} required/><input type="password" minLength={6} placeholder={appText('Password (कम्तीमा ६ अक्षर)',lang)} value={password} onChange={e=>setPassword(e.target.value)} required/><button className="primary" disabled={busy}>{authMode==='signup'?appText('खाता खोल्नुहोस्',lang):appText('लगइन',lang)}</button></form><button className="textbtn" onClick={()=>{setAuthMode(authMode==='signup'?'login':'signup');setNotice('');}}>{authMode==='signup'?appText('पहिले नै खाता छ? लगइन',lang):appText('नयाँ प्रयोगकर्ता? खाता खोल्नुहोस्',lang)}</button></div></>}{notice&&<small className="noticeText">{appText(notice,lang)}</small>}</div>}
       </section>
