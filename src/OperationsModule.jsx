@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adToBs, bsToAd, formatBs, daysInBsMonth } from '@inicrea/bikram-sambat-core';
+import { fetchAllRows } from './lib/fetchAllRows.js';
 
 const t = (ne,en,lang) => lang==='en'?en:ne;
 const money = n => new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
@@ -32,7 +33,7 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
       if(active==='inventory'){
         const [i,m,b]=await Promise.all([
           supabase.from('items').select('id,name,item_code,unit,item_type,opening_stock,purchase_rate').eq('business_id',businessId).eq('item_type','goods').order('name'),
-          supabase.from('stock_movements').select('id,item_id,movement_date,created_at,movement_type,quantity_in,quantity_out,unit_cost,invoice_id').eq('business_id',businessId).order('movement_date',{ascending:true}).order('created_at',{ascending:true}).limit(2000),
+          fetchAllRows(supabase.from('stock_movements').select('id,item_id,movement_date,created_at,movement_type,quantity_in,quantity_out,unit_cost,invoice_id').eq('business_id',businessId).order('movement_date',{ascending:true}).order('created_at',{ascending:true}).order('id',{ascending:true})),
           supabase.from('businesses').select('stock_cost_method').eq('id',businessId).single()
         ]);
         if(i.error||m.error)throw i.error||m.error;
@@ -41,16 +42,15 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
       }else if(active==='cashbank'){
         const [a,v]=await Promise.all([
           supabase.from('accounts').select('id,code,name,opening_balance,opening_balance_side').eq('business_id',businessId).eq('account_type','asset').eq('is_active',true).order('name'),
-          supabase.from('voucher_lines').select('id,account_id,debit,credit,description,vouchers!inner(voucher_number,voucher_date,status)').eq('business_id',businessId).eq('vouchers.status','posted').order('voucher_date',{referencedTable:'vouchers',ascending:true}).limit(3000)
+          fetchAllRows(supabase.from('voucher_lines').select('id,account_id,debit,credit,description,vouchers!inner(voucher_number,voucher_date,status)').eq('business_id',businessId).eq('vouchers.status','posted').order('voucher_date',{referencedTable:'vouchers',ascending:true}).order('id',{ascending:true}))
         ]);
         if(a.error||v.error)throw a.error||v.error;
         setAccounts(a.data||[]);setEntries(v.data||[]);
         setAccountId(old=>(a.data||[]).some(x=>x.id===old)?old:(a.data||[])[0]?.id||'');
       }else if(active==='vat'){
         const start=isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:1}));const end=isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:daysInBsMonth(bsPeriod.year,bsPeriod.month)}));
-        const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,subtotal,discount_total,taxable_amount,vat_amount,grand_total,contact_id').eq('business_id',businessId).eq('status','posted').gte('invoice_date',start).lte('invoice_date',end).order('invoice_date');
+        const {data:rows,error}=await fetchAllRows(supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,subtotal,discount_total,taxable_amount,vat_amount,grand_total,contact_id').eq('business_id',businessId).eq('status','posted').gte('invoice_date',start).lte('invoice_date',end).order('invoice_date').order('id'));
         if(error)throw error;
-        const rows=data||[];
         setInvoices(rows);
         setSaveNote('');setSavedAt('');
         const {data:authData,error:authError}=await supabase.auth.getUser();
