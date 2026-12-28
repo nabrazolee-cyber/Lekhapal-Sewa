@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import DualDateField from './DualDateField.jsx';
 import { currentNepalFiscalYear, validateNepalFiscalYear } from './lib/nepalFiscalYear.js';
+import { adToBs, formatBs } from '@inicrea/bikram-sambat-core';
+const displayDualDate=(value,lang)=>{try{return <span className="settings-dual-date"><b>{formatBs(adToBs(value),'YYYY-MM-DD',{locale:lang==='en'?'en':'ne'})}</b><small>{value}</small></span>;}catch{return value||'—';}};
 
 const t=(ne,en,lang)=>lang==='en'?en:ne;
 export default function SettingsModule({businessId,supabase,lang='ne'}){
@@ -100,7 +102,7 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
       <div className="invoice-list">
         <h3>{t('आर्थिक वर्षहरू','Fiscal Years',lang)}</h3>
         <div className="table-wrap"><table><thead><tr><th>{t('आर्थिक वर्ष','Fiscal Year',lang)}</th><th>{t('सुरु मिति','Start Date',lang)}</th><th>{t('अन्तिम मिति','End Date',lang)}</th><th>{t('स्थिति','Status',lang)}</th><th>{t('कार्य','Action',lang)}</th></tr></thead><tbody>
-          {years.map(y=><tr key={y.id}><td>{y.name}</td><td>{y.start_date}</td><td>{y.end_date}</td><td>{y.is_active?t('सक्रिय','Active',lang):t('निष्क्रिय','Inactive',lang)}</td><td>{!y.is_active&&<button type="button" className="lightbtn" disabled={saving} onClick={()=>setActive(y.id)}>{t('सक्रिय बनाउनुहोस्','Set Active',lang)}</button>}</td></tr>)}
+          {years.map(y=><tr key={y.id}><td>{y.name}</td><td>{displayDualDate(y.start_date,lang)}</td><td>{displayDualDate(y.end_date,lang)}</td><td>{y.is_active?t('सक्रिय','Active',lang):t('निष्क्रिय','Inactive',lang)}</td><td>{!y.is_active&&<button type="button" className="lightbtn" disabled={saving} onClick={()=>setActive(y.id)}>{t('सक्रिय बनाउनुहोस्','Set Active',lang)}</button>}</td></tr>)}
           {!years.length&&<tr><td colSpan="5">{t('आर्थिक वर्ष थपिएको छैन।','No fiscal year added yet.',lang)}</td></tr>}
         </tbody></table></div>
       </div>
