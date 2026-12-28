@@ -139,3 +139,11 @@ button:focus-visible{outline:3px solid #d5b26f80;outline-offset:2px}
 @media(max-width:760px){.sidebar{width:100%;padding:11px 12px 8px}.brand{padding:3px 5px 10px;margin-bottom:10px}.workspace{display:block;margin-bottom:9px;padding:9px 11px}.workspace select{max-width:100%;margin:5px 0}.erp-nav{display:flex;gap:12px;overflow-x:auto;padding:0 0 5px}.nav-group{display:flex;gap:4px;flex-shrink:0;align-items:center}.nav-group-title{display:none}.sidebar .nav{display:flex;min-width:max-content;min-height:36px;padding:6px 9px;gap:7px}.sidebar .nav-icon{width:22px;height:22px}.sidebar .nav-label{display:block}.sidebar .nav-label b{font-size:10px}.sidebar .nav-label small,.sidebar .nav-arrow,.sidefoot{display:none}.top{position:relative;height:auto;min-height:72px;padding:12px 15px;gap:10px}.topright{gap:6px;flex-wrap:wrap;justify-content:flex-end}.status{padding:6px 8px}.content{padding:14px}.welcome{min-height:140px;padding:22px;border-radius:13px}.welcome h2{font-size:19px}.welcome-mark{width:75px;height:75px;border-radius:19px}.welcome-mark span{font-size:27px}.stats{gap:8px;margin:12px 0}.stat{padding:12px}.stat strong{font-size:17px}.dashboard-workspace{padding:15px}.quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.quick button{min-height:82px;padding:10px}.section-hint{display:none}}
 @media(max-width:390px){.top{align-items:flex-start;flex-direction:column}.topright{justify-content:flex-start}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.quick{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+.invoice-submit-actions{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:4px}
+.invoice-submit-actions .primary{min-width:165px}
+.invoice-submit-actions .print-save{background:linear-gradient(135deg,#b1843f,#8b642e);box-shadow:0 3px 8px #8b642e25}
+.invoice-submit-actions .print-save:hover{filter:brightness(1.07)}
+.invoice-form>button.primary{min-width:180px}
+@media(max-width:600px){.invoice-submit-actions{display:grid;grid-template-columns:1fr}.invoice-submit-actions .primary{width:100%}}
