@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { adToBs, bsToAd, formatBs, getBsMonthLength } from 'nepali-day-picker';
+import { adToBs, bsToAd, formatBs, daysInBsMonth } from '@inicrea/bikram-sambat-core';
 
 const t = (ne,en,lang) => lang==='en'?en:ne;
 const money = n => new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
 const isoDate = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 const currentBsMonth = () => {const d=adToBs(new Date());return {year:d.year,month:d.month};};
-const dualDate = value => {if(!value)return '—';try{const d=adToBs(new Date(value+'T12:00:00'));return `${value} / ${d.year}-${String(d.month).padStart(2,'0')}-${String(d.day).padStart(2,'0')}`;}catch{return value;}};
+const dualDate = value => {if(!value)return '—';try{const d=adToBs(value);return `${value} / ${d.year}-${String(d.month).padStart(2,'0')}-${String(d.day).padStart(2,'0')}`;}catch{return value;}};
 const downloadCsv = (name, rows) => {
   const csv = rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})); a.download=name; a.click(); URL.revokeObjectURL(a.href);
@@ -47,7 +47,7 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
         setAccounts(a.data||[]);setEntries(v.data||[]);
         setAccountId(old=>(a.data||[]).some(x=>x.id===old)?old:(a.data||[])[0]?.id||'');
       }else if(active==='vat'){
-        const start=isoDate(bsToAd(bsPeriod.year,bsPeriod.month,1));const end=isoDate(bsToAd(bsPeriod.year,bsPeriod.month,getBsMonthLength(bsPeriod.year,bsPeriod.month)));
+        const start=isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:1}));const end=isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:daysInBsMonth(bsPeriod.year,bsPeriod.month)}));
         const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,subtotal,discount_total,taxable_amount,vat_amount,grand_total,contact_id').eq('business_id',businessId).eq('status','posted').gte('invoice_date',start).lte('invoice_date',end).order('invoice_date');
         if(error)throw error;
         const rows=data||[];
@@ -162,7 +162,7 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
       <p className="module-note">{t('यो लेजरमा आधारित नगद/बैंक किताब हो। बैंक मिलान र कारोबार आयात सुविधा पछि जोडिनेछ।','This cash/bank book is derived from posted ledger entries. Bank reconciliation and statement import remain future work.',lang)}</p>
     </>}
     {active==='vat'&&<>
-      <div className="report-controls"><label>{t('नेपाली महिना','Nepali Month',lang)}<select value={bsPeriod.month} onChange={e=>setBsPeriod(old=>({...old,month:Number(e.target.value)}))}>{Array.from({length:12},(_,i)=>i+1).map(m=><option key={m} value={m}>{formatBs(bsToAd(bsPeriod.year,m,1),'MMMM',{lang:lang==='en'?'en':'ne'})}</option>)}</select></label><label>{t('विक्रम संवत् वर्ष','BS Year',lang)}<select value={bsPeriod.year} onChange={e=>setBsPeriod(old=>({...old,year:Number(e.target.value)}))}>{Array.from({length:bsPeriod.year-1969},(_,i)=>bsPeriod.year-i).map(y=><option key={y} value={y}>{y}</option>)}</select></label><small>{t('AD अवधि','AD period',lang)}: {isoDate(bsToAd(bsPeriod.year,bsPeriod.month,1))} – {isoDate(bsToAd(bsPeriod.year,bsPeriod.month,getBsMonthLength(bsPeriod.year,bsPeriod.month)))}</small></div>
+      <div className="report-controls"><label>{t('नेपाली महिना','Nepali Month',lang)}<select value={bsPeriod.month} onChange={e=>setBsPeriod(old=>({...old,month:Number(e.target.value)}))}>{Array.from({length:12},(_,i)=>i+1).map(m=><option key={m} value={m}>{formatBs({year:bsPeriod.year,month:m,day:1},'MMMM',{locale:lang==='en'?'en':'ne'})}</option>)}</select></label><label>{t('विक्रम संवत् वर्ष','BS Year',lang)}<select value={bsPeriod.year} onChange={e=>setBsPeriod(old=>({...old,year:Number(e.target.value)}))}>{Array.from({length:2100-1975+1},(_,i)=>2100-i).map(y=><option key={y} value={y}>{y}</option>)}</select></label><small>{t('AD अवधि','AD period',lang)}: {isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:1}))} – {isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:daysInBsMonth(bsPeriod.year,bsPeriod.month)}))}</small></div>
       <div className="report-summary"><b>{t('करयोग्य बिक्री','Taxable sales',lang)}: रु. {money(vatTotals.sales)}</b><b>{t('Output VAT','Output VAT',lang)}: रु. {money(vatTotals.output)}</b><b>{t('करयोग्य खरिद','Taxable purchases',lang)}: रु. {money(vatTotals.purchases)}</b><b>{t('Input VAT','Input VAT',lang)}: रु. {money(vatTotals.input)}</b><b>{t('खुद VAT','Net VAT',lang)}: रु. {money(vatTotals.output-vatTotals.input)}</b></div>
       {saveNote&&<p className="module-note" role="status">{saveNote}{savedAt&&' · '+new Date(savedAt).toLocaleString(lang==='en'?'en-GB':'ne-NP')}</p>}
       <div className="table-wrap"><table><thead><tr><th>{t('मिति','Date',lang)}</th><th>{t('बिल नं.','Invoice No.',lang)}</th><th>{t('प्रकार','Type',lang)}</th><th>{t('करयोग्य रकम','Taxable',lang)}</th><th>{t('VAT','VAT',lang)}</th><th>{t('जम्मा','Total',lang)}</th></tr></thead><tbody>{invoices.map(v=><tr key={v.id}><td>{dualDate(v.invoice_date)}</td><td>{v.invoice_number}</td><td>{v.invoice_type}</td><td>{money(v.taxable_amount)}</td><td>{money(v.vat_amount)}</td><td>{money(v.grand_total)}</td></tr>)}{!invoices.length&&<tr><td colSpan="6">{t('यो महिनामा पोस्ट भएको बिल छैन।','No posted invoices for this month.',lang)}</td></tr>}</tbody></table></div>
