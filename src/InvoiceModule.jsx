@@ -117,22 +117,31 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       if(linesError){setError(linesError.message);return;}
       const keyFor=line=>[line.item_id,line.unit,Number(line.rate||0).toFixed(4),Number(line.vat_rate||0).toFixed(4),(Number(line.discount_amount||0)/Math.max(0.0001,Number(line.quantity||0))).toFixed(4)].join('|');
       for(const row of returnedLines||[]){
-        if(row.original_invoice_line_id)used[row.original_invoice_line_id]=(used[row.original_invoice_line_id]||0)+Number(row.quantity||0);
-        else{const key=keyFor(row);used['legacy:'+key]=(used['legacy:'+key]||0)+Number(row.quantity||0);}
+        if(row.original_invoice_line_id){
+          used[row.original_invoice_line_id]=(used[row.original_invoice_line_id]||0)+Number(row.quantity||0);
+          usedDiscount[row.original_invoice_line_id]=(usedDiscount[row.original_invoice_line_id]||0)+Number(row.discount_amount||0);
+        }else{
+          const key='legacy:'+keyFor(row);
+          used[key]=(used[key]||0)+Number(row.quantity||0);
+          usedDiscount[key]=(usedDiscount[key]||0)+Number(row.discount_amount||0);
+        }
       }
     }
     const available=[];
     for(const line of sourceLines||[]){
-      const directUsed=Number(used[line.id]||0);
-      const key='legacy:'+keyFor(line),legacyPending=Number(used[key]||0);
+      const directUsed=Number(used[line.id]||0),directDiscount=Number(usedDiscount[line.id]||0);
+      const key='legacy:'+keyFor(line),legacyPending=Number(used[key]||0),legacyDiscountPending=Number(usedDiscount[key]||0);
       const legacyConsumed=Math.min(Math.max(0,Number(line.quantity||0)-directUsed),legacyPending);
+      const legacyDiscountConsumed=legacyPending>0?Number((legacyDiscountPending*legacyConsumed/legacyPending).toFixed(2)):0;
       used[key]=Math.max(0,legacyPending-legacyConsumed);
+      usedDiscount[key]=Math.max(0,legacyDiscountPending-legacyDiscountConsumed);
       const remaining=Number(line.quantity||0)-directUsed-legacyConsumed;
-      if(remaining>0)available.push({...line,remaining});
+      const remainingDiscount=Math.max(0,Number(line.discount_amount||0)-directDiscount-legacyDiscountConsumed);
+      if(remaining>0)available.push({...line,remaining,remaining_discount_amount:Number(remainingDiscount.toFixed(2))});
     }
     setOriginalInvoiceLines(available);
     setLines(available.map(line=>({item_id:line.item_id,original_invoice_line_id:line.id,description:line.description,unit:line.unit||'pcs',
-      quantity:String(line.remaining),max_quantity:String(line.remaining),rate:String(line.rate),discount_per_unit:Number(line.discount_amount||0)/Math.max(0.0001,Number(line.quantity||0)),discount_amount:(Number(line.discount_amount||0)*line.remaining/Math.max(0.0001,Number(line.quantity||0))).toFixed(2),vat_rate:String(line.vat_rate||0)})));
+      quantity:String(line.remaining),max_quantity:String(line.remaining),rate:String(line.rate),discount_per_unit:Number(line.remaining_discount_amount||0)/Math.max(0.0001,Number(line.remaining||0)),discount_amount:Number(line.remaining_discount_amount||0).toFixed(2),vat_rate:String(line.vat_rate||0)})));
     const original=originalInvoices.find(x=>x.id===id);
     if(original)setContactId(original.contact_id||'');
     if(!available.length)setError(lang==='en'?'No returnable item quantities remain on this invoice.':'यस बिलमा फिर्ता गर्न बाँकी सामान छैन।');
