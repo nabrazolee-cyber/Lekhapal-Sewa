@@ -214,7 +214,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       setSaving(false);return;
     }
     const {data,error}=returnMode
-      ? await supabase.rpc('create_invoice_return_draft',{p_business_id:businessId,p_fiscal_year_id:fiscalYearId,p_invoice_type:type,p_invoice_date:invoiceDate,p_contact_id:contactId,p_narration:narration,p_lines:payload,p_original_invoice_id:originalInvoiceId})
+      ? await supabase.rpc('create_invoice_return_draft',{p_business_id:businessId,p_fiscal_year_id:fiscalYearId,p_invoice_type:type,p_invoice_number:'',p_invoice_date:invoiceDate,p_contact_id:contactId,p_narration:narration,p_lines:payload,p_original_invoice_id:originalInvoiceId})
       : await supabase.rpc('create_invoice_draft',{p_business_id:businessId,p_fiscal_year_id:fiscalYearId,p_invoice_type:type,p_invoice_number:'',p_invoice_date:invoiceDate,p_contact_id:contactId,p_narration:narration,p_lines:payload});
     if(error){
       if(!navigator.onLine){try{await queueLocally();}catch(err){setError(err.message);}}
