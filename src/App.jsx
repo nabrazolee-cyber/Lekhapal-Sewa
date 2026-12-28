@@ -7,6 +7,7 @@ import OperationsModule from './OperationsModule.jsx';
 import SettingsModule from './SettingsModule.jsx';
 import UsersModule from './UsersModule.jsx';
 import { syncQueuedMasterDrafts, syncQueuedInvoiceDrafts, syncQueuedVoucherDrafts } from './lib/offlineQueue.js';
+import { currentNepalFiscalYear } from './lib/nepalFiscalYear.js';
 
 const nav = [
   ['dashboard','ड्यासबोर्ड','Dashboard'],
@@ -126,7 +127,15 @@ export default function App(){
       vat_number:vat||null,address:address||null,phone:phone||null,owner_id:session.user.id
     }).select('id,name,business_type,pan_number,vat_number').single();
     if(error) setNotice(error.message);
-    else {setBusinesses(old=>[...old,data]);setCurrent(data.id);setBusinessName('');setPan('');setVat('');setAddress('');setPhone('');setNotice('व्यवसाय सफलतापूर्वक थपियो।');}
+    else {
+      setBusinesses(old=>[...old,data]);setCurrent(data.id);setBusinessName('');setPan('');setVat('');setAddress('');setPhone('');
+      try{
+        const fy=currentNepalFiscalYear();
+        const {error:fyError}=await supabase.from('fiscal_years').insert({business_id:data.id,name:fy.name,start_date:fy.start_date,end_date:fy.end_date,is_active:true});
+        if(fyError) setNotice('व्यवसाय थपियो, तर चालु आर्थिक वर्ष सुरक्षित भएन: '+fyError.message);
+        else setNotice('व्यवसाय र चालु नेपाली आर्थिक वर्ष सफलतापूर्वक थपियो।');
+      }catch(fyError){setNotice('व्यवसाय थपियो, तर आर्थिक वर्ष स्वतः बनाउन सकिएन: '+(fyError.message||String(fyError)));}
+    }
     setBusy(false);
   }
   async function logout(){await supabase?.auth.signOut();setNotice('');}
