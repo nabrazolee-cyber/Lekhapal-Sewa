@@ -113,17 +113,21 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     const returnIds=(returns||[]).map(x=>x.id);let used={};
     if(returnIds.length){
       const {data:returnedLines,error:linesError}=await supabase.from('invoice_lines')
-        .select('item_id,quantity,unit,rate,discount_amount,vat_rate').eq('business_id',businessId).in('invoice_id',returnIds);
+        .select('original_invoice_line_id,item_id,quantity,unit,rate,discount_amount,vat_rate').eq('business_id',businessId).in('invoice_id',returnIds);
       if(linesError){setError(linesError.message);return;}
       const keyFor=line=>[line.item_id,line.unit,Number(line.rate||0).toFixed(4),Number(line.vat_rate||0).toFixed(4),(Number(line.discount_amount||0)/Math.max(1,Number(line.quantity||1))).toFixed(4)].join('|');
-      for(const row of returnedLines||[]){const key=keyFor(row);used[key]=(used[key]||0)+Number(row.quantity||0);}
+      for(const row of returnedLines||[]){
+        if(row.original_invoice_line_id)used[row.original_invoice_line_id]=(used[row.original_invoice_line_id]||0)+Number(row.quantity||0);
+        else{const key=keyFor(row);used['legacy:'+key]=(used['legacy:'+key]||0)+Number(row.quantity||0);}
+      }
     }
     const available=[];
     for(const line of sourceLines||[]){
-      const key=[line.item_id,line.unit,Number(line.rate||0).toFixed(4),Number(line.vat_rate||0).toFixed(4),(Number(line.discount_amount||0)/Math.max(1,Number(line.quantity||1))).toFixed(4)].join('|');
-      const pending=Number(used[key]||0),consumed=Math.min(Number(line.quantity||0),pending);
-      used[key]=Math.max(0,pending-consumed);
-      const remaining=Number(line.quantity||0)-consumed;
+      const directUsed=Number(used[line.id]||0);
+      const key='legacy:'+keyFor(line),legacyPending=Number(used[key]||0);
+      const legacyConsumed=Math.min(Math.max(0,Number(line.quantity||0)-directUsed),legacyPending);
+      used[key]=Math.max(0,legacyPending-legacyConsumed);
+      const remaining=Number(line.quantity||0)-directUsed-legacyConsumed;
       if(line.item_id&&remaining>0)available.push({...line,remaining});
     }
     setOriginalInvoiceLines(available);
