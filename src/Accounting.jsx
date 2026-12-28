@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { queueMasterDraft, queueVoucherDraft, getPendingVoucherDrafts, saveBusinessSnapshot, getBusinessSnapshot } from './lib/offlineQueue.js';
 import DualDateField from './DualDateField.jsx';
 import { currentNepalFiscalYear, validateNepalFiscalYear } from './lib/nepalFiscalYear.js';
+import { fetchAllRows } from './lib/fetchAllRows.js';
 
 const configs = {
   accounts: { table: 'accounts', title: 'खाताहरू', description: 'व्यवसायका सम्पत्ति, दायित्व, पूँजी, आम्दानी र खर्चका खाता व्यवस्थापन गर्नुहोस्।', fields: [
@@ -49,7 +50,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
       setLoading(false);return;
     }
     if (config) {
-      const {data,error} = await supabase.from(config.table).select('*').eq('business_id',businessId).order('created_at',{ascending:false});
+      const {data,error} = await fetchAllRows(supabase.from(config.table).select('*').eq('business_id',businessId).order('created_at',{ascending:false}).order('id',{ascending:false}));
       if(error) setError(accountingText(error.message,lang)); else {
         setRows(data||[]);
         const snapshot=await getBusinessSnapshot(businessId);
@@ -57,7 +58,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
       }
     } else if (active === 'vouchers') {
       const [{data:v,error:ve},{data:a,error:ae},{data:y,error:ye}] = await Promise.all([
-        supabase.from('vouchers').select('id,voucher_number,voucher_type,voucher_date,narration,status,total_debit,total_credit').eq('business_id',businessId).order('voucher_date',{ascending:false}).limit(100),
+        fetchAllRows(supabase.from('vouchers').select('id,voucher_number,voucher_type,voucher_date,narration,status,total_debit,total_credit').eq('business_id',businessId).order('voucher_date',{ascending:false}).order('id',{ascending:false})),
         supabase.from('accounts').select('id,code,name,account_type').eq('business_id',businessId).eq('is_active',true).order('code'),
         supabase.from('fiscal_years').select('id,name,start_date,end_date,is_active').eq('business_id',businessId).order('start_date',{ascending:false})
       ]);
@@ -70,10 +71,10 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
         try{await saveBusinessSnapshot({...snapshot,business_id:businessId,accounts:a||[],years:y||[],saved_at:new Date().toISOString()});}catch{}
       }
     } else if (active === 'reports') {
-      const {data:v,error:e}=await supabase.from('vouchers').select('id,voucher_number,voucher_type,voucher_date,status,total_debit,total_credit').eq('business_id',businessId).eq('status','posted').order('voucher_date',{ascending:false}).limit(500);
+      const {data:v,error:e}=await fetchAllRows(supabase.from('vouchers').select('id,voucher_number,voucher_type,voucher_date,status,total_debit,total_credit').eq('business_id',businessId).eq('status','posted').order('voucher_date',{ascending:false}).order('id',{ascending:false}));
       if(e) setError(e.message); else setRows(v||[]);
     } else if (active === 'vat') {
-      const {data:v,error:e}=await supabase.from('vouchers').select('id,voucher_number,voucher_type,voucher_date,status,total_debit,total_credit').eq('business_id',businessId).in('voucher_type',['sales','purchase','sales_return','purchase_return']).order('voucher_date',{ascending:false}).limit(500);
+      const {data:v,error:e}=await fetchAllRows(supabase.from('vouchers').select('id,voucher_number,voucher_type,voucher_date,status,total_debit,total_credit').eq('business_id',businessId).in('voucher_type',['sales','purchase','sales_return','purchase_return']).order('voucher_date',{ascending:false}).order('id',{ascending:false}));
       if(e) setError(e.message); else setRows(v||[]);
     }
     setLoading(false);
