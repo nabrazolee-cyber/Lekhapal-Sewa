@@ -84,6 +84,14 @@ export default function App(){
   useEffect(()=>{
     if(!session?.user?.id||!supabase)return;
     let active=true;
+    supabase.rpc('claim_legacy_business').then(({data,error})=>{
+      if(active&&!error&&data?.claimed) loadBusinesses();
+    });
+    return()=>{active=false;};
+  },[session]);
+  useEffect(()=>{
+    if(!session?.user?.id||!supabase)return;
+    let active=true;
     const sync=async()=>{
       if(!navigator.onLine)return;
       try{
