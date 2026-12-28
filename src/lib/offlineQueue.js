@@ -87,8 +87,8 @@ export async function syncQueuedVoucherDrafts(supabase,userId){
   if(existingLinesError)break;
   if(!existingLines?.length){
    const lines=[
-    {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.debit_account,debit:amount,credit:0,line_order:1,description:draft.narration||null},
-    {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.credit_account,debit:0,credit:amount,line_order:2,description:draft.narration||null}
+    {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.debit_account,contact_id:draft.contact_id||null,debit:amount,credit:0,line_order:1,description:draft.narration||null},
+    {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.credit_account,contact_id:draft.contact_id||null,debit:0,credit:amount,line_order:2,description:draft.narration||null}
    ];
    const {error:lineError}=await supabase.from('voucher_lines').insert(lines);
    if(lineError)break;
