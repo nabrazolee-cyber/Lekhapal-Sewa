@@ -128,7 +128,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     if(!fiscalYearId){setError(tx('पहिले आर्थिक वर्ष थप्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
     if(!invoiceDate||!invoiceNumber.trim()){setError(tx('बिल नम्बर',lang)+' / '+tx('मिति',lang)+' required');closePrintWindow();setSaving(false);return;}
     if(!allowedContacts.length){setError(tx('बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
-    if(!contactId){setError(tx('बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।',lang));setSaving(false);return;}
+    if(!contactId){setError(tx('बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
     const valid=lines.filter(l=>l.description.trim()&&Number(l.quantity)>0&&Number(l.rate)>=0&&Number(l.discount_amount)>=0&&Number(l.discount_amount)<=Number(l.quantity)*Number(l.rate));
     if(!valid.length){setError(tx('कम्तीमा एउटा सही लाइन राख्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
     const year=years.find(y=>y.id===fiscalYearId);
