@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import DualDateField from './DualDateField.jsx';
-import { adToBs } from 'nepali-day-picker';
+import { adToBs } from '@inicrea/bikram-sambat-core';
 
 const money=n=>new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
 const types={asset:['सम्पत्ति','Asset'],liability:['दायित्व','Liability'],equity:['पूँजी','Equity'],income:['आम्दानी','Income'],expense:['खर्च','Expense']};
@@ -81,7 +81,7 @@ export default function ReportsModule({businessId,supabase,lang='ne'}){
  const assetTotal=amount(assets.reduce((s,a)=>s+a.debitBalance-a.creditBalance,0));
  const liabilityEquityTotal=amount(liabilities.reduce((s,a)=>s+a.creditBalance-a.debitBalance,0)+balanceSheetProfit);
  const dateRangeInvalid=Boolean(from&&to&&from>to);
- const displayDate=value=>{if(!value)return '—';try{const bs=adToBs(new Date(value+'T12:00:00'));const bsText=[bs.year,String(bs.month).padStart(2,'0'),String(bs.day).padStart(2,'0')].join('-');return en?`${value} (BS ${bsText})`:`${value} (वि.सं. ${bsText})`;}catch{return value;}};
+ const displayDate=value=>{if(!value)return '—';try{const bs=adToBs(value);const bsText=[bs.year,String(bs.month).padStart(2,'0'),String(bs.day).padStart(2,'0')].join('-');return en?`${value} (BS ${bsText})`:`${value} (वि.सं. ${bsText})`;}catch{return value;}};
  const reportName={trial:t('ट्रायल ब्यालेन्स','Trial Balance'),ledger:t('खाता लेजर','Account Ledger'),pl:t('नाफा–नोक्सान','Profit & Loss'),bs:t('वासलात','Balance Sheet')}[mode];
 
  function exportCsv(){
