@@ -7,7 +7,9 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "verify:calendar": "node scripts/verify-calendar.mjs"
+    "verify:calendar": "node scripts/verify-calendar.mjs",
+    "verify:invoice-number": "node scripts/verify-invoice-number.mjs",
+    "verify": "npm run verify:calendar && npm run verify:invoice-number"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
