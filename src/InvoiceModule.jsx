@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { queueInvoiceDraft, getPendingInvoiceDrafts, removePendingInvoiceDraft, saveBusinessSnapshot, getBusinessSnapshot } from './lib/offlineQueue.js';
 import { fetchAllRows } from './lib/fetchAllRows.js';
 import { nepalTodayIso } from './lib/nepalFiscalYear.js';
@@ -28,6 +28,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
   const [pendingDrafts,setPendingDrafts]=useState([]);
   const [loading,setLoading]=useState(false);
   const [saving,setSaving]=useState(false);
+  const submitGuard=useRef(false);
   const [postingId,setPostingId]=useState('');
   const [deletingId,setDeletingId]=useState('');
   const [printTemplate,setPrintTemplate]=useState('professional');
@@ -185,6 +186,9 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     if(!win){setError(lang==='en'?'Please allow pop-ups to print the bill.':'बिल प्रिन्ट गर्न ब्राउजरमा Pop-up अनुमति दिनुहोस्।');return;}
     setError('');
     try{
+      const {data:printCount,error:printError}=await supabase.rpc('record_invoice_print',{p_invoice_id:invoice.id});
+      if(printError)throw printError;
+      const isReprint=Number(printCount)>1;
       const [b,c,l,original]=await Promise.all([
         supabase.from('businesses').select('name,pan_number,vat_number,address,phone,email').eq('id',businessId).single(),
         supabase.from('contacts').select('name,pan_number,phone,address').eq('id',invoice.contact_id).eq('business_id',businessId).single(),
@@ -200,28 +204,30 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       const rowsHtml=rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+escapeHtml(r.description)+'</td><td class="num">'+fmt(r.quantity)+'</td><td>'+escapeHtml(r.unit||'')+'</td><td class="num">'+fmt(r.rate)+'</td><td class="num">'+fmt(r.discount_amount)+'</td><td class="num">'+fmt(r.taxable_amount)+'</td><td class="num">'+fmt(r.vat_amount)+'</td><td class="num">'+fmt(r.line_total)+'</td></tr>').join('');
       const totals='<section class="totals"><div><span>'+labels.subtotal+'</span><b>'+fmt(invoice.subtotal)+'</b></div><div><span>'+labels.discountTotal+'</span><b>'+fmt(invoice.discount_total)+'</b></div><div><span>'+labels.taxable+'</span><b>'+fmt(invoice.taxable_amount)+'</b></div><div><span>'+labels.vatTotal+'</span><b>'+fmt(invoice.vat_amount)+'</b></div><div class="grand"><span>'+labels.grand+'</span><b>Rs. '+fmt(invoice.grand_total)+'</b></div></section>';
       const css='@page{size:'+(compact?'80mm auto':'A4 portrait')+';margin:'+(compact?'5mm':'14mm')+'}*{box-sizing:border-box}body{font-family:Arial,"Noto Sans Devanagari",sans-serif;color:#172b3a;margin:0;font-size:'+(compact?'10px':'12px')+'}.sheet{max-width:'+(compact?'72mm':'190mm')+';margin:auto}.head{text-align:center;border-bottom:2px solid #1f536d;padding-bottom:14px;margin-bottom:18px}.head h1{font-size:'+(compact?'17px':'23px')+';margin:0 0 6px}.head p{margin:3px 0;color:#536979}.doc-title{text-align:center;font-weight:700;font-size:16px;margin:14px 0}.meta{display:flex;justify-content:space-between;gap:12px;margin:12px 0}.party{padding:10px;background:#f3f7f9;border:1px solid #dce6ec;border-radius:6px;margin:12px 0}.party b{display:block;margin-bottom:5px}.status{color:#a13c2e;font-weight:bold;text-align:right}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:'+(compact?'9px':'10px')+'}th,td{border:1px solid #cbd7de;padding:'+(compact?'4px':'7px')+' 5px;text-align:left}th{background:#edf3f6}.num{text-align:right;white-space:nowrap}.totals{width:'+(compact?'100%':'320px')+';margin:14px 0 14px auto}.totals div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #e3e9ed}.totals .grand{font-size:14px;font-weight:bold;border-top:2px solid #345a70;margin-top:5px;padding-top:8px}.note{margin-top:16px}.sign{display:flex;justify-content:space-between;margin-top:'+(compact?'25px':'65px')+';gap:25px}.sign span{border-top:1px solid #687d89;padding-top:7px;min-width:130px;text-align:center}.footer{text-align:center;color:#657986;border-top:1px solid #dce5ea;padding-top:10px;margin-top:20px;font-size:9px}.classic .head{text-align:left;border-bottom:1px solid #777}.classic th{background:#fff}.thermal .head{border-bottom:1px dashed #555}.thermal th,.thermal td{border:0;border-bottom:1px dashed #aaa}.thermal .party{background:#fff;border:1px dashed #aaa}.thermal .totals{border-top:1px dashed #555;padding-top:7px}';
-      const html='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(invoice.invoice_number)+'</title><style>'+css+'</style></head><body><main class="sheet '+(printTemplate==='classic'?'classic':compact?'thermal':'professional')+'"><header class="head"><h1>'+escapeHtml(business.name)+'</h1><p>'+escapeHtml(business.address||'')+'</p><p>'+[business.phone,business.email].filter(Boolean).map(escapeHtml).join(' · ')+'</p><p>'+(business.pan_number?labels.pan+': '+escapeHtml(business.pan_number):'')+(business.vat_number?' | VAT: '+escapeHtml(business.vat_number):'')+'</p></header><div class="doc-title">'+labels.invoice+'</div><div class="meta"><span>'+labels.billNo+': <b>'+escapeHtml(invoice.invoice_number)+'</b></span><span>'+labels.date+': <b>'+escapeHtml(invoice.invoice_date)+'</b></span><span>'+labels.bsDate+': <b>'+escapeHtml(invoiceBsDate)+'</b></span>'+(originalInvoiceNumber?'<span>'+labels.originalBill+': <b>'+escapeHtml(originalInvoiceNumber)+'</b></span>':'')+'</div><div class="party"><b>'+labels.to+': '+escapeHtml(customer.name)+'</b><div>'+(customer.address?escapeHtml(customer.address)+' · ':'')+(customer.phone?escapeHtml(customer.phone):'')+'</div><div>'+(customer.pan_number?labels.pan+': '+escapeHtml(customer.pan_number):'')+'</div></div>'+(invoice.status!=='posted'?'<div class="status">'+labels.draft+'</div>':'')+'<table><thead><tr><th>'+labels.sn+'</th><th>'+labels.particular+'</th><th>'+labels.qty+'</th><th>'+labels.unit+'</th><th>'+labels.rate+'</th><th>'+labels.discount+'</th><th>'+labels.taxable+'</th><th>'+labels.vat+'</th><th>'+labels.total+'</th></tr></thead><tbody>'+rowsHtml+'</tbody></table>'+totals+(invoice.narration?'<p class="note"><b>'+labels.note+':</b> '+escapeHtml(invoice.narration)+'</p>':'')+'<div class="sign"><span>'+labels.signature+'</span><span>'+labels.to+'</span></div><div class="footer">'+escapeHtml(business.name)+' · '+escapeHtml(invoice.invoice_number)+'</div></main><script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>';
+      const html='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(invoice.invoice_number)+'</title><style>'+css+(isReprint?'.copy-watermark{position:fixed;z-index:5;top:42%;left:8%;width:84%;text-align:center;font-size:44px;font-weight:800;letter-spacing:5px;color:rgba(90,90,90,.18);transform:rotate(-28deg);pointer-events:none}@media print{.copy-watermark{position:fixed}}':'')+'</style></head><body>'+(isReprint?'<div class="copy-watermark">'+(lang==='en'?'COPY OF ORIGINAL':'मूल प्रतिलिपि')+'</div>':'')+'<main class="sheet '+(printTemplate==='classic'?'classic':compact?'thermal':'professional')+'"><header class="head"><h1>'+escapeHtml(business.name)+'</h1><p>'+escapeHtml(business.address||'')+'</p><p>'+[business.phone,business.email].filter(Boolean).map(escapeHtml).join(' · ')+'</p><p>'+(business.pan_number?labels.pan+': '+escapeHtml(business.pan_number):'')+(business.vat_number?' | VAT: '+escapeHtml(business.vat_number):'')+'</p></header><div class="doc-title">'+labels.invoice+'</div><div class="meta"><span>'+labels.billNo+': <b>'+escapeHtml(invoice.invoice_number)+'</b></span><span>'+labels.date+': <b>'+escapeHtml(invoice.invoice_date)+'</b></span><span>'+labels.bsDate+': <b>'+escapeHtml(invoiceBsDate)+'</b></span>'+(originalInvoiceNumber?'<span>'+labels.originalBill+': <b>'+escapeHtml(originalInvoiceNumber)+'</b></span>':'')+'</div><div class="party"><b>'+labels.to+': '+escapeHtml(customer.name)+'</b><div>'+(customer.address?escapeHtml(customer.address)+' · ':'')+(customer.phone?escapeHtml(customer.phone):'')+'</div><div>'+(customer.pan_number?labels.pan+': '+escapeHtml(customer.pan_number):'')+'</div></div>'+(invoice.status!=='posted'?'<div class="status">'+labels.draft+'</div>':'')+'<table><thead><tr><th>'+labels.sn+'</th><th>'+labels.particular+'</th><th>'+labels.qty+'</th><th>'+labels.unit+'</th><th>'+labels.rate+'</th><th>'+labels.discount+'</th><th>'+labels.taxable+'</th><th>'+labels.vat+'</th><th>'+labels.total+'</th></tr></thead><tbody>'+rowsHtml+'</tbody></table>'+totals+(invoice.narration?'<p class="note"><b>'+labels.note+':</b> '+escapeHtml(invoice.narration)+'</p>':'')+'<div class="sign"><span>'+labels.signature+'</span><span>'+labels.to+'</span></div><div class="footer">'+escapeHtml(business.name)+' · '+escapeHtml(invoice.invoice_number)+'</div></main><script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>';
       win.document.open();win.document.write(html);win.document.close();
     }catch(err){win.close();setError((lang==='en'?'Could not prepare bill for printing: ':'बिल प्रिन्ट तयार गर्न सकिएन: ')+err.message);}
   }
 
   async function save(e){
     e.preventDefault();
+    if(submitGuard.current)return;
+    submitGuard.current=true;
     const shouldPrint=e.nativeEvent?.submitter?.value==='save-print';
     const printWindow=shouldPrint?window.open('','_blank','width=980,height=760'):null;
     const closePrintWindow=()=>{if(printWindow&&!printWindow.closed)printWindow.close();};
-    if(shouldPrint&&!printWindow){setError(lang==='en'?'Allow pop-ups to use Save & Print.':'Save & Print प्रयोग गर्न Pop-up अनुमति दिनुहोस्।');return;}
+    if(shouldPrint&&!printWindow){setError(lang==='en'?'Allow pop-ups to use Save & Print.':'Save & Print प्रयोग गर्न Pop-up अनुमति दिनुहोस्।');submitGuard.current=false;return;}
     setSaving(true);setError('');setMessage('');
-    if(!fiscalYearId){setError(tx('पहिले आर्थिक वर्ष थप्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
-    if(!invoiceDate||!invoiceNumber.trim()){setError(tx('बिल नम्बर',lang)+' / '+tx('मिति',lang)+' required');closePrintWindow();setSaving(false);return;}
-    if(!allowedContacts.length){setError(tx('बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
-    if(!contactId){setError(tx('बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
+    if(!fiscalYearId){setError(tx('पहिले आर्थिक वर्ष थप्नुहोस्।',lang));closePrintWindow();submitGuard.current=false;setSaving(false);return;}
+    if(!invoiceDate||!invoiceNumber.trim()){setError(tx('बिल नम्बर',lang)+' / '+tx('मिति',lang)+' required');closePrintWindow();submitGuard.current=false;setSaving(false);return;}
+    if(!allowedContacts.length){setError(tx('बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।',lang));closePrintWindow();submitGuard.current=false;setSaving(false);return;}
+    if(!contactId){setError(tx('बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।',lang));closePrintWindow();submitGuard.current=false;setSaving(false);return;}
     const valid=lines.filter(l=>l.description.trim()&&Number(l.quantity)>0&&Number(l.rate)>=0&&Number(l.discount_amount)>=0&&Number(l.discount_amount)<=Number(l.quantity)*Number(l.rate));
-    if(!valid.length){setError(tx('कम्तीमा एउटा सही लाइन राख्नुहोस्।',lang));closePrintWindow();setSaving(false);return;}
+    if(!valid.length){setError(tx('कम्तीमा एउटा सही लाइन राख्नुहोस्।',lang));closePrintWindow();submitGuard.current=false;setSaving(false);return;}
     const year=years.find(y=>y.id===fiscalYearId);
-    if(year&&(invoiceDate<year.start_date||invoiceDate>year.end_date)){setError(tx('बिल मिति आर्थिक वर्षभित्र हुनुपर्छ।',lang));closePrintWindow();setSaving(false);return;}
+    if(year&&(invoiceDate<year.start_date||invoiceDate>year.end_date)){setError(tx('बिल मिति आर्थिक वर्षभित्र हुनुपर्छ।',lang));closePrintWindow();submitGuard.current=false;setSaving(false);return;}
     const payload=valid.map(l=>({item_id:l.item_id||null,original_invoice_line_id:returnMode?(l.original_invoice_line_id||null):null,description:l.description,unit:l.unit||'pcs',quantity:Number(l.quantity),rate:Number(l.rate),discount_amount:Number(l.discount_amount),vat_rate:Number(l.vat_rate)||0}));
-    if(returnMode&&!originalInvoiceId){setError(lang==='en'?'Select the original posted invoice.':'मूल पोस्ट भएको बिल छान्नुहोस्।');closePrintWindow();setSaving(false);return;}
+    if(returnMode&&!originalInvoiceId){setError(lang==='en'?'Select the original posted invoice.':'मूल पोस्ट भएको बिल छान्नुहोस्।');closePrintWindow();submitGuard.current=false;setSaving(false);return;}
     const queueLocally=async()=>{
       const {data:sessionData}=await supabase.auth.getSession();const userId=sessionData.session?.user?.id;
       if(!userId)throw new Error('Login session is unavailable');
@@ -232,7 +238,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     };
     if(!navigator.onLine){
       try{await queueLocally();}catch(err){setError(err.message);}
-      setSaving(false);return;
+      submitGuard.current=false;setSaving(false);return;
     }
     const {data,error}=returnMode
       ? await supabase.rpc('create_invoice_return_draft',{p_business_id:businessId,p_fiscal_year_id:fiscalYearId,p_invoice_type:type,p_invoice_number:'',p_invoice_date:invoiceDate,p_contact_id:contactId,p_narration:narration,p_lines:payload,p_original_invoice_id:originalInvoiceId})
@@ -241,7 +247,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       if(!navigator.onLine){try{await queueLocally();}catch(err){setError(err.message);}}
       else setError(tx('सुरक्षित गर्न सकिएन: ',lang)+error.message);
     } else{setMessage(tx('सुरक्षित भयो।',lang));setInvoiceNumber('');setNarration('');setLines([newLine()]);setOriginalInvoiceId('');setOriginalInvoiceLines([]);if(shouldPrint){const {data:created,error:findError}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,contact_id,status,voucher_id,subtotal,discount_total,taxable_amount,vat_amount,grand_total,narration,original_invoice_id').eq('id',data).eq('business_id',businessId).single();if(findError||!created){closePrintWindow();setError((lang==='en'?'Saved, but could not load the bill for printing: ':'बिल सुरक्षित भयो तर प्रिन्टका लागि लोड गर्न सकिएन: ')+(findError?.message||''));}else await printInvoice(created,printWindow);}await load();}
-    setSaving(false);
+    submitGuard.current=false;setSaving(false);
   }
   if(!businessId)return <div className="panel module"><h2>{lang==='en'?'Select a business first':'पहिले व्यवसाय छान्नुहोस्'}</h2></div>;
   return <div className="panel module invoice-module">
