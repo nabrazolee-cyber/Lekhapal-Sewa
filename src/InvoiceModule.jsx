@@ -4,9 +4,10 @@ import { fetchAllRows } from './lib/fetchAllRows.js';
 import { nepalTodayIso } from './lib/nepalFiscalYear.js';
 import { adToBs, formatBs } from '@inicrea/bikram-sambat-core';
 import DualDateField from './DualDateField.jsx';
+import { incrementInvoiceNumber } from './lib/invoiceNumber.js';
 
 const translations = {
-  'बिक्री बिल':'Sales Invoices','खरिद बिल':'Purchase Bills','बिक्रीको बिल तयार गर्नुहोस्।':'Create and save a sales invoice draft.','खरिदको बिल तयार गर्नुहोस्।':'Create and save a purchase bill draft.','नयाँ बिल':'New Invoice','बिल नम्बर':'Invoice Number','मिति':'Date','ग्राहक':'Customer','सप्लायर':'Supplier','आर्थिक वर्ष':'Fiscal Year','छान्नुहोस्':'Select','विवरण':'Description','सामान / सेवा':'Item / Service','मात्रा':'Quantity','एकाइ':'Unit','दर':'Rate','छुट':'Discount','VAT %':'VAT %','जम्मा':'Total','लाइन थप्नुहोस्':'Add Line','लाइन हटाउनुहोस्':'Remove Line','टिप्पणी':'Notes','उप-जम्मा':'Subtotal','कुल छुट':'Total Discount','करयोग्य रकम':'Taxable Amount','VAT रकम':'VAT Amount','कुल जम्मा':'Grand Total','ड्राफ्ट सुरक्षित गर्नुहोस्':'Save Draft','सुरक्षित गरी प्रिन्ट गर्नुहोस्':'Save & Print','बिक्री बिल सुरक्षित गर्नुहोस्':'Save Sales Bill','खरिद बिल सुरक्षित गर्नुहोस्':'Save Purchase Bill','ड्राफ्ट पोस्ट गर्दा लेजर भौचर र स्टक आवागमन सिर्जना हुन्छ। स्टक मूल्य हालको खरिद दरमा आधारित छ।':'Invoices are saved as drafts. Posting creates the ledger voucher and stock movement; inventory valuation still uses the current item purchase rate.','सुरक्षित भयो।':'Invoice draft saved.','बिल सूची':'Invoice List','स्थिति':'Status','कार्य':'Action','ड्राफ्ट':'Draft','कुनै बिल छैन।':'No invoices yet.','पहिले आर्थिक वर्ष थप्नुहोस्।':'Add a fiscal year first in Vouchers or Settings.','बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।':'Select a customer/supplier for this invoice.','कम्तीमा एउटा सही लाइन राख्नुहोस्।':'Add at least one valid invoice line.','ड्राफ्ट बिल पोस्ट गरेपछि लेजर भौचर र सामानको स्टक आवागमन स्वतः सिर्जना हुन्छ।':'Posting a draft creates its ledger voucher and stock movement automatically.','सामान छान्नुहोस्':'Select item','हातैले विवरण लेख्नुहोस्':'Enter description manually','रकम':'Amount','बिल मिति आर्थिक वर्षभित्र हुनुपर्छ।':'Invoice date must be within the fiscal year.','सुरक्षित गर्न सकिएन: ':'Could not save: ','लोड गर्न सकिएन: ':'Could not load: ','ग्राहक / सप्लायर':'Customer / Supplier','हालसम्म कुनै रेकर्ड छैन।':'No records yet.','बिक्री':'Sales','खरिद':'Purchase','पोस्ट भएको':'Posted','पोस्ट गर्नुहोस्':'Post','बिल सफलतापूर्वक पोस्ट भयो।':'Invoice posted successfully.','पोस्ट गर्न सकिएन: ':'Could not post invoice: ','सिंक हुन बाँकी':'Pending Sync','सिंक हुन बाँकी बिल':'Invoices waiting to sync','इन्टरनेट आएपछि बिल स्वतः Sync हुनेछ।':'This draft will sync automatically when the internet connection returns.','अफलाइनमा बिल सुरक्षित गर्न पहिले एकपटक अनलाइनमा व्यवसायको विवरण लोड गर्नुहोस्।':'Load this business once while online before creating invoices offline.','प्रिन्ट गर्नुहोस्':'Print','बिल प्रिन्ट ढाँचा':'Bill Print Template','व्यावसायिक':'Professional','साधारण':'Classic','थर्मल ८० मिमि':'Thermal 80 mm'
+  'बिक्री बिल':'Sales Invoices','खरिद बिल':'Purchase Bills','बिक्रीको बिल तयार गर्नुहोस्।':'Create and save a sales invoice draft.','खरिदको बिल तयार गर्नुहोस्।':'Create and save a purchase bill draft.','नयाँ बिल':'New Invoice','बिल नम्बर':'Invoice Number','अफलाइनमा नयाँ बिल नम्बर लिन पहिले एकपटक अनलाइन हुनुहोस्।':'Connect online once to reserve an invoice number before working offline.','बिल नम्बर लिन सकिएन: ':'Could not reserve invoice number: ','मिति':'Date','ग्राहक':'Customer','सप्लायर':'Supplier','आर्थिक वर्ष':'Fiscal Year','छान्नुहोस्':'Select','विवरण':'Description','सामान / सेवा':'Item / Service','मात्रा':'Quantity','एकाइ':'Unit','दर':'Rate','छुट':'Discount','VAT %':'VAT %','जम्मा':'Total','लाइन थप्नुहोस्':'Add Line','लाइन हटाउनुहोस्':'Remove Line','टिप्पणी':'Notes','उप-जम्मा':'Subtotal','कुल छुट':'Total Discount','करयोग्य रकम':'Taxable Amount','VAT रकम':'VAT Amount','कुल जम्मा':'Grand Total','ड्राफ्ट सुरक्षित गर्नुहोस्':'Save Draft','सुरक्षित गरी प्रिन्ट गर्नुहोस्':'Save & Print','बिक्री बिल सुरक्षित गर्नुहोस्':'Save Sales Bill','खरिद बिल सुरक्षित गर्नुहोस्':'Save Purchase Bill','ड्राफ्ट पोस्ट गर्दा लेजर भौचर र स्टक आवागमन सिर्जना हुन्छ। स्टक मूल्य हालको खरिद दरमा आधारित छ।':'Invoices are saved as drafts. Posting creates the ledger voucher and stock movement; inventory valuation still uses the current item purchase rate.','सुरक्षित भयो।':'Invoice draft saved.','बिल सूची':'Invoice List','स्थिति':'Status','कार्य':'Action','ड्राफ्ट':'Draft','कुनै बिल छैन।':'No invoices yet.','पहिले आर्थिक वर्ष थप्नुहोस्।':'Add a fiscal year first in Vouchers or Settings.','बिल बनाउन ग्राहक/सप्लायर छान्नुहोस्।':'Select a customer/supplier for this invoice.','कम्तीमा एउटा सही लाइन राख्नुहोस्।':'Add at least one valid invoice line.','ड्राफ्ट बिल पोस्ट गरेपछि लेजर भौचर र सामानको स्टक आवागमन स्वतः सिर्जना हुन्छ।':'Posting a draft creates its ledger voucher and stock movement automatically.','सामान छान्नुहोस्':'Select item','हातैले विवरण लेख्नुहोस्':'Enter description manually','रकम':'Amount','बिल मिति आर्थिक वर्षभित्र हुनुपर्छ।':'Invoice date must be within the fiscal year.','सुरक्षित गर्न सकिएन: ':'Could not save: ','लोड गर्न सकिएन: ':'Could not load: ','ग्राहक / सप्लायर':'Customer / Supplier','हालसम्म कुनै रेकर्ड छैन।':'No records yet.','बिक्री':'Sales','खरिद':'Purchase','पोस्ट भएको':'Posted','पोस्ट गर्नुहोस्':'Post','बिल सफलतापूर्वक पोस्ट भयो।':'Invoice posted successfully.','पोस्ट गर्न सकिएन: ':'Could not post invoice: ','सिंक हुन बाँकी':'Pending Sync','सिंक हुन बाँकी बिल':'Invoices waiting to sync','इन्टरनेट आएपछि बिल स्वतः Sync हुनेछ।':'This draft will sync automatically when the internet connection returns.','अफलाइनमा बिल सुरक्षित गर्न पहिले एकपटक अनलाइनमा व्यवसायको विवरण लोड गर्नुहोस्।':'Load this business once while online before creating invoices offline.','प्रिन्ट गर्नुहोस्':'Print','बिल प्रिन्ट ढाँचा':'Bill Print Template','व्यावसायिक':'Professional','साधारण':'Classic','थर्मल ८० मिमि':'Thermal 80 mm'
 };
 const tx=(v,lang)=>lang==='en'?(translations[v]||v):v;
 const localDate=()=>nepalTodayIso();
@@ -32,7 +33,18 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
   const [invoiceNumber,setInvoiceNumber]=useState('');
   const [narration,setNarration]=useState('');
   const [lines,setLines]=useState([newLine()]);
-  const makeNumber=()=> (type==='sales'?'SI-':'PI-')+localDate().replaceAll('-','')+'-'+String(Math.floor(Math.random()*900+100));
+  const invoiceNumberStorageKey=`lekhapal-invoice-number-${businessId}-${type}`;
+  useEffect(()=>{
+    if(!businessId||!supabase||invoiceNumber)return;
+    let cancelled=false;
+    if(!navigator.onLine){const cached=localStorage.getItem(invoiceNumberStorageKey);if(cached)setInvoiceNumber(cached);else setError(tx('अफलाइनमा नयाँ बिल नम्बर लिन पहिले एकपटक अनलाइन हुनुहोस्।',lang));return()=>{cancelled=true;};}
+    supabase.rpc('reserve_invoice_number',{p_business_id:businessId,p_invoice_type:type}).then(({data,error})=>{
+      if(cancelled)return;
+      if(error)setError(tx('बिल नम्बर लिन सकिएन: ',lang)+error.message);
+      else if(data){setInvoiceNumber(data);localStorage.setItem(invoiceNumberStorageKey,data);}
+    }).catch(err=>{if(!cancelled)setError(tx('बिल नम्बर लिन सकिएन: ',lang)+(err.message||String(err)));});
+    return()=>{cancelled=true;};
+  },[businessId,supabase,type,invoiceNumber,invoiceNumberStorageKey,lang]);
 
   const load=useCallback(async()=>{
     if(!businessId||!supabase){setItems([]);setContacts([]);setYears([]);setInvoices([]);return;}
@@ -41,7 +53,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     const userId=sessionData.session?.user?.id;
     if(!navigator.onLine){
       const snapshot=await getBusinessSnapshot(businessId);
-      if(snapshot){setItems(snapshot.items||[]);setContacts(snapshot.contacts||[]);setYears(snapshot.years||[]);setFiscalYearId(old=>old||snapshot.years?.find(x=>x.is_active)?.id||snapshot.years?.[0]?.id||'');setInvoiceNumber(old=>old||makeNumber());}
+      if(snapshot){setItems(snapshot.items||[]);setContacts(snapshot.contacts||[]);setYears(snapshot.years||[]);setFiscalYearId(old=>old||snapshot.years?.find(x=>x.is_active)?.id||snapshot.years?.[0]?.id||'');}
       else setError(tx('अफलाइनमा बिल सुरक्षित गर्न पहिले एकपटक अनलाइनमा व्यवसायको विवरण लोड गर्नुहोस्।',lang));
       setInvoices([]);
       setPendingDrafts(userId?await getPendingInvoiceDrafts(businessId,userId).then(x=>x.filter(d=>d.invoice_type===type)):[]);
@@ -60,7 +72,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       try{const snapshot=await getBusinessSnapshot(businessId);await saveBusinessSnapshot({...snapshot,business_id:businessId,items:i.data||[],contacts:c.data||[],years:y.data||[],saved_at:new Date().toISOString()});}catch{}
       setPendingDrafts(userId?await getPendingInvoiceDrafts(businessId,userId).then(x=>x.filter(d=>d.invoice_type===type)):[]);
       setFiscalYearId(old=>old||y.data?.find(x=>x.is_active)?.id||y.data?.[0]?.id||'');
-      setInvoiceNumber(old=>old||makeNumber());
+      
     }
     setLoading(false);
   },[businessId,supabase,type,lang]);
@@ -139,8 +151,8 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       if(!userId)throw new Error('Login session is unavailable');
       const localDraft={local_id:crypto.randomUUID(),business_id:businessId,user_id:userId,invoice_type:type,fiscal_year_id:fiscalYearId,invoice_number:invoiceNumber.trim(),invoice_date:invoiceDate,contact_id:contactId,narration,lines:payload,subtotal:totals.subtotal,discount_total:totals.discount,taxable_amount:totals.taxable,vat_amount:totals.vat,grand_total:totals.total,queued_at:new Date().toISOString()};
       await queueInvoiceDraft(localDraft);
-      setPendingDrafts(old=>[...old,localDraft]);setMessage((lang==='en'?'Invoice saved on this device. It will sync when online; print after sync.':'बिल यस उपकरणमा सुरक्षित भयो। इन्टरनेट आएपछि Sync हुन्छ; Sync भएपछि प्रिन्ट गर्नुहोस्।'));closePrintWindow();
-      setInvoiceNumber((type==='sales'?'SI-':'PI-')+localDate().replaceAll('-','')+'-'+String(Math.floor(Math.random()*900+100)));setNarration('');setLines([newLine()]);
+      setPendingDrafts(old=>[...old,localDraft]);const nextLocalNumber=incrementInvoiceNumber(invoiceNumber.trim());setInvoiceNumber(nextLocalNumber);localStorage.setItem(invoiceNumberStorageKey,nextLocalNumber);setMessage((lang==='en'?'Invoice saved on this device. It will sync when online; print after sync.':'बिल यस उपकरणमा सुरक्षित भयो। इन्टरनेट आएपछि Sync हुन्छ; Sync भएपछि प्रिन्ट गर्नुहोस्।'));closePrintWindow();
+      setInvoiceNumber('');setNarration('');setLines([newLine()]);
     };
     if(!navigator.onLine){
       try{await queueLocally();}catch(err){setError(err.message);}
@@ -150,7 +162,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     if(error){
       if(!navigator.onLine){try{await queueLocally();}catch(err){setError(err.message);}}
       else setError(tx('सुरक्षित गर्न सकिएन: ',lang)+error.message);
-    } else{setMessage(tx('सुरक्षित भयो।',lang));setInvoiceNumber((type==='sales'?'SI-':'PI-')+localDate().replaceAll('-','')+'-'+String(Math.floor(Math.random()*900+100)));setNarration('');setLines([newLine()]);if(shouldPrint){const {data:created,error:findError}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,contact_id,status,voucher_id,subtotal,discount_total,taxable_amount,vat_amount,grand_total,narration').eq('business_id',businessId).eq('invoice_number',invoiceNumber.trim()).eq('invoice_type',type).single();if(findError||!created){closePrintWindow();setError((lang==='en'?'Saved, but could not load the bill for printing: ':'बिल सुरक्षित भयो तर प्रिन्टका लागि लोड गर्न सकिएन: ')+(findError?.message||''));}else await printInvoice(created,printWindow);}await load();}
+    } else{setMessage(tx('सुरक्षित भयो।',lang));setInvoiceNumber('');setNarration('');setLines([newLine()]);if(shouldPrint){const {data:created,error:findError}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,contact_id,status,voucher_id,subtotal,discount_total,taxable_amount,vat_amount,grand_total,narration').eq('business_id',businessId).eq('invoice_number',invoiceNumber.trim()).eq('invoice_type',type).single();if(findError||!created){closePrintWindow();setError((lang==='en'?'Saved, but could not load the bill for printing: ':'बिल सुरक्षित भयो तर प्रिन्टका लागि लोड गर्न सकिएन: ')+(findError?.message||''));}else await printInvoice(created,printWindow);}await load();}
     setSaving(false);
   }
   if(!businessId)return <div className="panel module"><h2>{lang==='en'?'Select a business first':'पहिले व्यवसाय छान्नुहोस्'}</h2></div>;
@@ -161,7 +173,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     {error&&<div className="account-error">{error}</div>}{message&&<div className="account-success">{message}</div>}
     <form className="invoice-form" onSubmit={save}>
       <h3>{tx('नयाँ बिल',lang)}</h3>
-      <label>{tx('बिल नम्बर',lang)}<input required value={invoiceNumber} onChange={e=>setInvoiceNumber(e.target.value)}/></label>
+      <label>{tx('बिल नम्बर',lang)}<input required value={invoiceNumber} readOnly aria-readonly="true" title={lang==='en'?'Automatically generated sequential invoice number':'क्रमअनुसार स्वतः तयार हुने बिल नम्बर'}/></label>
       <DualDateField label={tx('मिति',lang)} required value={invoiceDate} onChange={setInvoiceDate} lang={lang}/>
       <label>{tx(type==='sales'?'ग्राहक':'सप्लायर',lang)}<select required value={contactId} onChange={e=>setContactId(e.target.value)}><option value="">{tx('छान्नुहोस्',lang)}</option>{allowedContacts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <label>{tx('आर्थिक वर्ष',lang)}<select required value={fiscalYearId} onChange={e=>setFiscalYearId(e.target.value)}><option value="">{tx('छान्नुहोस्',lang)}</option>{years.map(y=><option key={y.id} value={y.id}>{y.name} ({y.start_date} – {y.end_date})</option>)}</select></label>
