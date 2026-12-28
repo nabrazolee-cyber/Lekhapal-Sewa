@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { queueMasterDraft, queueVoucherDraft, getPendingVoucherDrafts, saveBusinessSnapshot, getBusinessSnapshot } from './lib/offlineQueue.js';
 import DualDateField from './DualDateField.jsx';
-import { currentNepalFiscalYear } from './lib/nepalFiscalYear.js';
+import { currentNepalFiscalYear, validateNepalFiscalYear } from './lib/nepalFiscalYear.js';
 
 const configs = {
   accounts: { table: 'accounts', title: 'खाताहरू', description: 'व्यवसायका सम्पत्ति, दायित्व, पूँजी, आम्दानी र खर्चका खाता व्यवस्थापन गर्नुहोस्।', fields: [
@@ -141,6 +141,15 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     const {name,start_date,end_date}=fiscalForm;
     if(!name.trim()||!start_date||!end_date){setError('आर्थिक वर्षको नाम र सुरु/अन्तिम मिति भर्नुहोस्।');setSaving(false);return;}
     if(start_date>end_date){setError('आर्थिक वर्षको सुरु मिति अन्तिम मितिभन्दा अगाडि हुनुपर्छ।');setSaving(false);return;}
+    const fiscalError=validateNepalFiscalYear(name,start_date,end_date);
+    if(fiscalError){
+      const messages={
+        start:'नेपाली आर्थिक वर्ष श्रावण १ गतेबाट सुरु हुनुपर्छ।',
+        range:'अन्तिम मिति अर्को वर्षको आषाढ मसान्त हुनुपर्छ र पूरा आर्थिक वर्ष मिल्नुपर्छ।',
+        name:'आर्थिक वर्षको नाम मितिअनुसार हुनुपर्छ (जस्तै २०८३/८४)।'
+      };
+      setError(messages[fiscalError]);setSaving(false);return;
+    }
     const overlap=years.some(y=>start_date<=y.end_date&&end_date>=y.start_date);
     if(overlap){setError('यो मिति दायरा अर्को आर्थिक वर्षसँग जुध्छ।');setSaving(false);return;}
     const {error}=await supabase.from('fiscal_years').insert({business_id:businessId,name:name.trim(),start_date,end_date,is_active:true});
