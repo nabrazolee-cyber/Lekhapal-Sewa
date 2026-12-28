@@ -39,18 +39,18 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
   const [invoiceNumber,setInvoiceNumber]=useState('');
   const [narration,setNarration]=useState('');
   const [lines,setLines]=useState([newLine()]);
-  const invoiceNumberStorageKey=`lekhapal-invoice-number-${businessId}-${type}`;
+  const invoiceNumberStorageKey=`lekhapal-invoice-number-${businessId}-${fiscalYearId||'no-fy'}-${type}`;
   useEffect(()=>{
-    if(!businessId||!supabase||invoiceNumber)return;
+    if(!businessId||!supabase||!fiscalYearId||invoiceNumber)return;
     let cancelled=false;
     if(!navigator.onLine){const cached=localStorage.getItem(invoiceNumberStorageKey);if(cached)setInvoiceNumber(cached);else setError(tx('अफलाइनमा नयाँ बिल नम्बर लिन पहिले एकपटक अनलाइन हुनुहोस्।',lang));return()=>{cancelled=true;};}
-    supabase.rpc('preview_invoice_number',{p_business_id:businessId,p_invoice_type:type}).then(({data,error})=>{
+    supabase.rpc('preview_invoice_number',{p_business_id:businessId,p_fiscal_year_id:fiscalYearId,p_invoice_type:type}).then(({data,error})=>{
       if(cancelled)return;
       if(error)setError(tx('बिल नम्बर लिन सकिएन: ',lang)+error.message);
       else if(data){setInvoiceNumber(data);localStorage.setItem(invoiceNumberStorageKey,data);}
     }).catch(err=>{if(!cancelled)setError(tx('बिल नम्बर लिन सकिएन: ',lang)+(err.message||String(err)));});
     return()=>{cancelled=true;};
-  },[businessId,supabase,type,invoiceNumber,invoiceNumberStorageKey,lang]);
+  },[businessId,supabase,fiscalYearId,type,invoiceNumber,invoiceNumberStorageKey,lang]);
 
   const load=useCallback(async()=>{
     if(!businessId||!supabase){setItems([]);setContacts([]);setYears([]);setInvoices([]);return;}
