@@ -113,8 +113,10 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     const byCode=code=>accounts.find(x=>x.code===code)?.id||'';
     const cash=byCode('SYS-CASH')||byCode('SYS-BANK');
     const bank=byCode('SYS-BANK')||byCode('SYS-CASH');
-    if(type==='payment')return {debit_account:contact&&['supplier','both'].includes(contact.contact_type)?byCode('SYS-AP'):voucher.debit_account||byCode('SYS-AP'),credit_account:bank};
-    if(type==='receipt')return {debit_account:cash,credit_account:contact&&['customer','both'].includes(contact.contact_type)?byCode('SYS-AR'):voucher.credit_account||byCode('SYS-AR')};
+    const expense=accounts.find(x=>x.account_type==='expense')?.id||byCode('SYS-AP');
+    const income=accounts.find(x=>x.account_type==='income')?.id||byCode('SYS-AR');
+    if(type==='payment')return {debit_account:contact&&['supplier','both'].includes(contact.contact_type)?byCode('SYS-AP'):expense,credit_account:bank};
+    if(type==='receipt')return {debit_account:cash,credit_account:contact&&['customer','both'].includes(contact.contact_type)?byCode('SYS-AR'):income};
     if(type==='contra')return {debit_account:cash,credit_account:bank};
     return {};
   }
@@ -197,7 +199,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     </form>}
     {active==='vouchers'&&<><form className="account-form voucher-form" onSubmit={createVoucher}>
       <h3>{accountingText('नयाँ दोहोरो लेखा भौचर',lang)}</h3>
-      <label>{accountingText('भौचर प्रकार',lang)}<select value={voucher.voucher_type} onChange={e=>{const type=e.target.value;setVoucher(old=>({...old,voucher_type:type,...suggestedAccounts(type,old.contact_id)}));}}>{['journal','payment','receipt','contra'].map(v=><option key={v} value={v}>{accountingText(({journal:'जर्नल',payment:'भुक्तानी',receipt:'प्राप्ति',contra:'कन्ट्रा'})[v],lang)}</option>)}</select></label>
+      <label>{accountingText('भौचर प्रकार',lang)}<select value={voucher.voucher_type} onChange={e=>{const type=e.target.value;setVoucher(old=>{const p=contacts.find(x=>x.id===old.contact_id);const valid=type==='payment'?p&&['supplier','both'].includes(p.contact_type):type==='receipt'?p&&['customer','both'].includes(p.contact_type):true;const contactId=valid?old.contact_id:'';return {...old,voucher_type:type,contact_id:contactId,...suggestedAccounts(type,contactId)};});}}>{['journal','payment','receipt','contra'].map(v=><option key={v} value={v}>{accountingText(({journal:'जर्नल',payment:'भुक्तानी',receipt:'प्राप्ति',contra:'कन्ट्रा'})[v],lang)}</option>)}</select></label>
       <label>{accountingText('सम्बन्धित ग्राहक / सप्लायर',lang)}<select value={voucher.contact_id||''} onChange={e=>{const contactId=e.target.value;setVoucher(old=>({...old,contact_id:contactId,...suggestedAccounts(old.voucher_type,contactId)}));}}><option value="">—</option>{contacts.filter(c=>voucher.voucher_type==='payment'?['supplier','both'].includes(c.contact_type):voucher.voucher_type==='receipt'?['customer','both'].includes(c.contact_type):true).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <label>{accountingText('आर्थिक वर्ष',lang)}<select required value={voucher.fiscal_year_id} onChange={e=>setVoucher({...voucher,fiscal_year_id:e.target.value})}><option value="">{accountingText('आर्थिक वर्ष छान्नुहोस्',lang)}</option>{years.map(y=><option key={y.id} value={y.id}>{y.name} ({y.start_date} – {y.end_date})</option>)}</select></label>
       <label>{accountingText('भौचर नम्बर',lang)}<input value={voucher.voucher_number} onChange={e=>setVoucher({...voucher,voucher_number:e.target.value})} placeholder={accountingText('खाली छोडे स्वतः',lang)}/></label>
