@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS public.bank_statement_lines_unique_ledger_match;
