@@ -128,7 +128,7 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
       const legacyConsumed=Math.min(Math.max(0,Number(line.quantity||0)-directUsed),legacyPending);
       used[key]=Math.max(0,legacyPending-legacyConsumed);
       const remaining=Number(line.quantity||0)-directUsed-legacyConsumed;
-      if(line.item_id&&remaining>0)available.push({...line,remaining});
+      if(remaining>0)available.push({...line,remaining});
     }
     setOriginalInvoiceLines(available);
     setLines(available.map(line=>({item_id:line.item_id,original_invoice_line_id:line.id,description:line.description,unit:line.unit||'pcs',
@@ -212,7 +212,6 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     if(year&&(invoiceDate<year.start_date||invoiceDate>year.end_date)){setError(tx('बिल मिति आर्थिक वर्षभित्र हुनुपर्छ।',lang));closePrintWindow();setSaving(false);return;}
     const payload=valid.map(l=>({item_id:l.item_id||null,original_invoice_line_id:returnMode?(l.original_invoice_line_id||null):null,description:l.description,unit:l.unit||'pcs',quantity:Number(l.quantity),rate:Number(l.rate),discount_amount:Number(l.discount_amount),vat_rate:Number(l.vat_rate)||0}));
     if(returnMode&&!originalInvoiceId){setError(lang==='en'?'Select the original posted invoice.':'मूल पोस्ट भएको बिल छान्नुहोस्।');closePrintWindow();setSaving(false);return;}
-    if(returnMode&&lines.some(line=>!line.item_id)){setError(lang==='en'?'Return lines must use items from the original invoice.':'फिर्ता बिलका सबै लाइन मूल बिलका सामान हुनुपर्छ।');closePrintWindow();setSaving(false);return;}
     const queueLocally=async()=>{
       const {data:sessionData}=await supabase.auth.getSession();const userId=sessionData.session?.user?.id;
       if(!userId)throw new Error('Login session is unavailable');
