@@ -110,7 +110,7 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
       </div>
       <div className="invoice-list backup-panel">
         <h3>{t('ब्याकअप तथा रिस्टोर','Backup & Restore',lang)}</h3>
-        <p>{t('यो व्यवसायको लेखा तथा मासिक VAT सारांश JSON फाइलका रूपमा डाउनलोड गर्नुहोस्। Restore गर्दा खाली नयाँ व्यवसाय छान्नुपर्छ।','Download accounting data and monthly VAT summaries as a JSON file. Restore is allowed only into an empty business workspace.',lang)}</p>
+        <p>{t('यो व्यवसायको लेखा, मासिक VAT र बैंक स्टेटमेन्ट विवरण JSON फाइलका रूपमा डाउनलोड गर्नुहोस्। Restore गर्दा बैंक मिलान पुनः जाँच गर्नुपर्छ।','Download accounting, monthly VAT and bank statement data as JSON. Restored bank reconciliations must be re-matched and finalized again.',lang)}</p>
         <button type="button" className="primary" disabled={saving} onClick={async()=>{
           setSaving(true);setError('');setMessage('');
           try{
@@ -119,7 +119,7 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
             const {data:owner,error:ownerError}=await supabase.from('businesses').select('owner_id').eq('id',businessId).single();
             if(ownerError)throw ownerError;
             if(owner?.owner_id!==userId)throw new Error(t('ब्याकअप लिन व्यवसाय मालिक आवश्यक छ।','Only the business owner can create a backup.',lang));
-            const tables=['fiscal_years','accounts','contacts','items','vouchers','voucher_lines','invoices','invoice_lines','stock_movements','vat_monthly_summaries'];
+            const tables=['fiscal_years','accounts','contacts','items','vouchers','voucher_lines','invoices','invoice_lines','stock_movements','vat_monthly_summaries','bank_reconciliations','bank_statement_lines'];
             const records={};
             for(const table of tables){
               const {data,error}=await supabase.from(table).select('*').eq('business_id',businessId);
