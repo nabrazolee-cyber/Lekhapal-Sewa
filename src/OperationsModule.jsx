@@ -23,6 +23,8 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
+  const [saveNote,setSaveNote]=useState('');
+  const [savedAt,setSavedAt]=useState('');
   const load=useCallback(async()=>{
     if(!businessId||!supabase){setItems([]);setMoves([]);setAccounts([]);setEntries([]);setInvoices([]);return;}
     setLoading(true);setError('');
@@ -47,7 +49,56 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
       }else if(active==='vat'){
         const start=isoDate(bsToAd(bsPeriod.year,bsPeriod.month,1));const end=isoDate(bsToAd(bsPeriod.year,bsPeriod.month,getBsMonthLength(bsPeriod.year,bsPeriod.month)));
         const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,subtotal,discount_total,taxable_amount,vat_amount,grand_total,contact_id').eq('business_id',businessId).eq('status','posted').gte('invoice_date',start).lte('invoice_date',end).order('invoice_date');
-        if(error)throw error;setInvoices(data||[]);
+        if(error)throw error;
+        const rows=data||[];
+        setInvoices(rows);
+        setSaveNote('');setSavedAt('');
+        const {data:authData,error:authError}=await supabase.auth.getUser();
+        if(authError)throw authError;
+        if(!authData?.user)throw new Error('Sign in is required to save this VAT period.');
+        const totals=rows.reduce((a,v)=>{
+          const sign=['sales_return','purchase_return'].includes(v.invoice_type)?-1:1;
+          if(['sales','sales_return'].includes(v.invoice_type)){a.sales+=sign*Number(v.taxable_amount||0);a.output+=sign*Number(v.vat_amount||0);}
+          else{a.purchases+=sign*Number(v.taxable_amount||0);a.input+=sign*Number(v.vat_amount||0);}
+          return a;
+        },{sales:0,output:0,purchases:0,input:0});
+        setSaveNote(t('यस महिनाको VAT विवरण सुरक्षित हुँदैछ…','Saving this month’s VAT summary…',lang));
+        const now=new Date().toISOString();
+        const {data:saved,error:saveError}=await supabase.from('vat_monthly_summaries').upsert({
+          business_id:businessId,
+          bs_year:bsPeriod.year,
+          bs_month:bsPeriod.month,
+          ad_start_date:start,
+          ad_end_date:end,
+          taxable_sales:totals.sales,
+          output_vat:totals.output,
+          taxable_purchases:totals.purchases,
+          input_vat:totals.input,
+          net_vat:totals.output-totals.input,
+          invoice_count:rows.length,
+          invoice_details:rows.map(v=>({
+            invoice_id:v.id,
+            invoice_number:v.invoice_number,
+            invoice_date:v.invoice_date,
+            invoice_type:v.invoice_type,
+            contact_id:v.contact_id,
+            taxable_amount:v.taxable_amount,
+            vat_amount:v.vat_amount,
+            grand_total:v.grand_total
+          })),
+          generated_at:now,
+          updated_at:now
+        },{onConflict:'business_id,bs_year,bs_month'}).select('id,updated_at').single();
+        if(saveError){
+          if(saveError.code==='42501'||saveError.code==='PGRST301'){
+            setSaveNote(t('यो खातामा विवरण हेर्न मिल्छ, तर स्वतः सुरक्षित गर्न Owner, Admin वा Accountant अनुमति चाहिन्छ।','You can view this report, but auto-saving requires Owner, Admin or Accountant access.',lang));
+          }else{
+            setSaveNote(t('VAT विवरण स्वतः सुरक्षित हुन सकेन: ','Could not auto-save VAT summary: ',lang)+(saveError.message||''));
+          }
+        }else{
+          setSavedAt(saved?.updated_at||now);
+          setSaveNote(t('यो महिनाको VAT विवरण स्वतः सुरक्षित भयो।','This month’s VAT summary was auto-saved.',lang));
+        }
       }
     }catch(e){setError(e.message||String(e));}
     setLoading(false);
@@ -113,6 +164,7 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
     {active==='vat'&&<>
       <div className="report-controls"><label>{t('नेपाली महिना','Nepali Month',lang)}<select value={bsPeriod.month} onChange={e=>setBsPeriod(old=>({...old,month:Number(e.target.value)}))}>{Array.from({length:12},(_,i)=>i+1).map(m=><option key={m} value={m}>{formatBs(bsToAd(bsPeriod.year,m,1),'MMMM',{lang:lang==='en'?'en':'ne'})}</option>)}</select></label><label>{t('विक्रम संवत् वर्ष','BS Year',lang)}<select value={bsPeriod.year} onChange={e=>setBsPeriod(old=>({...old,year:Number(e.target.value)}))}>{Array.from({length:bsPeriod.year-1969},(_,i)=>bsPeriod.year-i).map(y=><option key={y} value={y}>{y}</option>)}</select></label><small>{t('AD अवधि','AD period',lang)}: {isoDate(bsToAd(bsPeriod.year,bsPeriod.month,1))} – {isoDate(bsToAd(bsPeriod.year,bsPeriod.month,getBsMonthLength(bsPeriod.year,bsPeriod.month)))}</small></div>
       <div className="report-summary"><b>{t('करयोग्य बिक्री','Taxable sales',lang)}: रु. {money(vatTotals.sales)}</b><b>{t('Output VAT','Output VAT',lang)}: रु. {money(vatTotals.output)}</b><b>{t('करयोग्य खरिद','Taxable purchases',lang)}: रु. {money(vatTotals.purchases)}</b><b>{t('Input VAT','Input VAT',lang)}: रु. {money(vatTotals.input)}</b><b>{t('खुद VAT','Net VAT',lang)}: रु. {money(vatTotals.output-vatTotals.input)}</b></div>
+      {saveNote&&<p className="module-note" role="status">{saveNote}{savedAt&&' · '+new Date(savedAt).toLocaleString(lang==='en'?'en-GB':'ne-NP')}</p>}
       <div className="table-wrap"><table><thead><tr><th>{t('मिति','Date',lang)}</th><th>{t('बिल नं.','Invoice No.',lang)}</th><th>{t('प्रकार','Type',lang)}</th><th>{t('करयोग्य रकम','Taxable',lang)}</th><th>{t('VAT','VAT',lang)}</th><th>{t('जम्मा','Total',lang)}</th></tr></thead><tbody>{invoices.map(v=><tr key={v.id}><td>{dualDate(v.invoice_date)}</td><td>{v.invoice_number}</td><td>{v.invoice_type}</td><td>{money(v.taxable_amount)}</td><td>{money(v.vat_amount)}</td><td>{money(v.grand_total)}</td></tr>)}{!invoices.length&&<tr><td colSpan="6">{t('यो महिनामा पोस्ट भएको बिल छैन।','No posted invoices for this month.',lang)}</td></tr>}</tbody></table></div>
       <button className="lightbtn" onClick={()=>downloadCsv('lekhapal-vat-'+bsPeriod.year+'-'+String(bsPeriod.month).padStart(2,'0')+'.csv',[[ 'Date','Invoice','Type','Taxable','VAT','Total'],...invoices.map(v=>[v.invoice_date,v.invoice_number,v.invoice_type,v.taxable_amount,v.vat_amount,v.grand_total])])}>{t('VAT विवरण CSV डाउनलोड','Download VAT CSV',lang)}</button>
       <p className="module-note">{t('यो पोस्ट भएका बिलको मासिक सारांश हो; आधिकारिक VAT return, कर छुट/समायोजन, credit note matching र IRD filing अझै समावेश छैन।','This is a monthly summary of posted invoices, not an official VAT return. Exemptions, adjustments, credit-note matching and IRD filing are not included.',lang)}</p>
