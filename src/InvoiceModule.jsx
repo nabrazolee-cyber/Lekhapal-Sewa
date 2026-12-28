@@ -113,12 +113,19 @@ export default function InvoiceModule({active,businessId,supabase,lang='ne'}){
     const returnIds=(returns||[]).map(x=>x.id);let used={};
     if(returnIds.length){
       const {data:returnedLines,error:linesError}=await supabase.from('invoice_lines')
-        .select('item_id,quantity').eq('business_id',businessId).in('invoice_id',returnIds);
+        .select('item_id,quantity,unit,rate,discount_amount,vat_rate').eq('business_id',businessId).in('invoice_id',returnIds);
       if(linesError){setError(linesError.message);return;}
-      for(const row of returnedLines||[])used[row.item_id]=(used[row.item_id]||0)+Number(row.quantity||0);
+      const keyFor=line=>[line.item_id,line.unit,Number(line.rate||0).toFixed(4),Number(line.vat_rate||0).toFixed(4),(Number(line.discount_amount||0)/Math.max(1,Number(line.quantity||1))).toFixed(4)].join('|');
+      for(const row of returnedLines||[]){const key=keyFor(row);used[key]=(used[key]||0)+Number(row.quantity||0);}
     }
-    const available=(sourceLines||[]).map(line=>({...line,remaining:Number(line.quantity)-Number(used[line.item_id]||0)}))
-      .filter(line=>line.item_id&&line.remaining>0);
+    const available=[];
+    for(const line of sourceLines||[]){
+      const key=[line.item_id,line.unit,Number(line.rate||0).toFixed(4),Number(line.vat_rate||0).toFixed(4),(Number(line.discount_amount||0)/Math.max(1,Number(line.quantity||1))).toFixed(4)].join('|');
+      const pending=Number(used[key]||0),consumed=Math.min(Number(line.quantity||0),pending);
+      used[key]=Math.max(0,pending-consumed);
+      const remaining=Number(line.quantity||0)-consumed;
+      if(line.item_id&&remaining>0)available.push({...line,remaining});
+    }
     setOriginalInvoiceLines(available);
     setLines(available.map(line=>({item_id:line.item_id,description:line.description,unit:line.unit||'pcs',
       quantity:String(line.remaining),max_quantity:String(line.remaining),rate:String(line.rate),discount_per_unit:Number(line.discount_amount||0)/Math.max(1,Number(line.quantity||1)),discount_amount:(Number(line.discount_amount||0)*line.remaining/Math.max(1,Number(line.quantity||1))).toFixed(2),vat_rate:String(line.vat_rate||0)})));
