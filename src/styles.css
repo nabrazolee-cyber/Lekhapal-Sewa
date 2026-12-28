@@ -157,3 +157,22 @@ button:focus-visible{outline:3px solid #d5b26f80;outline-offset:2px}
 .dual-date-field.compact .dual-date-input{min-height:38px;padding:7px 10px;border:1px solid #d5dee5;border-radius:6px;font-size:12px;box-shadow:none}
 .dual-date-field.compact .dual-date-input:focus{border-color:#668da4;box-shadow:0 0 0 2px #668da41a}
 .dual-date-bs-line{font-size:10px;line-height:1.25;color:#758792;padding-left:2px}
+
+/* Sales quotation / order / delivery challan module */
+.module-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.module-head h2,.module-head h3{margin:0}
+.module-head p{margin:6px 0 0;color:#82919d;font-size:11px}
+.form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:16px 0}
+.form-grid label{display:flex;flex-direction:column;gap:6px;color:#536b7a;font-size:11px;font-weight:600}
+.form-grid input,.form-grid select,.table-wrap input,.table-wrap select,.filters select{min-width:90px;width:100%;border:1px solid #dce4eb;border-radius:7px;padding:9px 10px;background:#fff;color:#344b5a;font:inherit;font-size:11px}
+.table-wrap td input,.table-wrap td select{min-width:100px}
+.summary-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid #e8edf1}
+.summary-row b{font-size:15px;color:#234b65}
+.action-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.action-row button{white-space:nowrap;font-size:10px;padding:7px 9px}
+.filters{display:flex;align-items:center;gap:8px}
+.alert{padding:11px 14px;border-radius:8px;margin:12px 0;font-size:11px}
+.alert.error{background:#fff1f0;border:1px solid #f2c9c5;color:#9a3830}
+.alert.success{background:#eef8f0;border:1px solid #cce7d1;color:#28613a}
+@media(max-width:850px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.form-grid{grid-template-columns:1fr}.module-head{align-items:flex-start}.action-row{min-width:220px}.summary-row{align-items:stretch}.summary-row .primary{width:100%}}
