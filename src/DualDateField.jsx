@@ -13,6 +13,7 @@ export default function DualDateField({label,value,onChange,lang='ne',required=f
       min="1918-04-13"
       max="2044-04-12"
       required={required}
+      editable={false}
       placeholder={lang==='en'?'Select date (BS / AD)':'मिति छान्नुहोस् (वि.सं. / ई.सं.)'}
       className="lekhapal-bikram-picker"
       aria-label={label||'Date'}
