@@ -115,7 +115,7 @@ export default function ReportsModule({businessId,supabase,lang='ne'}){
   const byContact=new Map();
   for(const d of docs){const key=d.contact_id||'__no_contact__';if(!byContact.has(key))byContact.set(key,[]);byContact.get(key).push(d);}
   const contactById=new Map(contacts.map(x=>[x.id,x]));
-  const allIds=new Set([...byContact.keys(),...settlements.keys(),...contacts.filter(x=>Number(x.opening_balance||0)>0).map(x=>x.id)]);
+  const allIds=new Set([...byContact.keys(),...settlements.keys(),...contacts.filter(x=>Number(x.opening_balance||0)!==0).map(x=>x.id)]);
   const result=[];let totalAdvance=0;
   for(const key of allIds){
    const contactId=key==='__no_contact__'?null:key;
@@ -126,7 +126,7 @@ export default function ReportsModule({businessId,supabase,lang='ne'}){
    if(openingAmount>0){openingDue=Math.max(0,openingAmount-settlement);available=Math.max(0,settlement-openingAmount);}
    else{available=-openingAmount+settlement;if(available<0){openingDue=-available;available=0;}}
    if(openingDue>0){
-    result.push({id:'opening-'+(contactId||'none'),contactName:party?.name||'—',invoice_number:t('प्रारम्भिक बाँकी','Opening Balance'),invoice_date:null,amount:amount(openingDue),paid:0,outstanding:amount(openingDue),ageDays:null,current:0,days31_60:0,days61_90:0,over90:0,isOpening:true});
+    result.push({id:'opening-'+(contactId||'none'),contactName:party?.name||'—',invoice_number:t('प्रारम्भिक बाँकी','Opening Balance'),invoice_date:null,amount:amount(openingAmount),paid:amount(Math.max(0,openingAmount-openingDue)),outstanding:amount(openingDue),ageDays:null,current:0,days31_60:0,days61_90:0,over90:0,isOpening:true});
    }
    for(const d of byContact.get(key)||[]){
     const paid=Math.min(d.amount,available);available-=paid;
