@@ -140,7 +140,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     const year=years.find(y=>y.id===voucher.fiscal_year_id);
     if(year&&(voucher.voucher_date<year.start_date||voucher.voucher_date>year.end_date)){setError('भौचर मिति छानिएको आर्थिक वर्षभित्र हुनुपर्छ।');setSaving(false);return;}
     const prefix=({journal:'JV',payment:'PV',receipt:'RV',contra:'CV'})[voucher.voucher_type]||'JV';
-    const number=voucher.voucher_number.trim()||(prefix+'-'+voucher.voucher_date.replaceAll('-','')+'-'+Date.now().toString().slice(-5));
+    const number=voucher.voucher_number.trim()||(prefix+'-'+voucher.voucher_date.replaceAll('-','')+'-'+Date.now().toString());
     if(!navigator.onLine){
       try{
         const {data:sessionData}=await supabase.auth.getSession();const userId=sessionData.session?.user?.id;
