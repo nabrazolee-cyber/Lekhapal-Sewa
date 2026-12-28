@@ -23,7 +23,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Build app
         env:
           VITE_SUPABASE_URL: https://lsurbhcnlulryendsmey.supabase.co
