@@ -94,7 +94,16 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
       }else if(active==='vat'){
         const start=isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:1}));const end=isoDate(bsToAd({year:bsPeriod.year,month:bsPeriod.month,day:daysInBsMonth(bsPeriod.year,bsPeriod.month)}));
         const {data:rows,error}=await fetchAllRows(supabase.from('invoices').select('id,invoice_number,invoice_date,invoice_type,subtotal,discount_total,taxable_amount,vat_amount,grand_total,contact_id').eq('business_id',businessId).eq('status','posted').gte('invoice_date',start).lte('invoice_date',end).order('invoice_date').order('id'));
-        if(error)throw error;
+        if(error){
+          const snapshot=await getBusinessSnapshot(businessId);
+          const cached=snapshot?.vatPeriods?.[`${bsPeriod.year}-${bsPeriod.month}`];
+          if(cached){
+            setInvoices(cached.invoices||[]);setSavedAt(cached.saved_at||'');
+            setSaveNote(t('नेटवर्क उपलब्ध नभएकाले पछिल्लो सुरक्षित VAT विवरण देखाइएको छ।','Network unavailable; showing the last cached VAT period.',lang));
+            setLoading(false);return;
+          }
+          throw error;
+        }
         setInvoices(rows);
         setSaveNote('');setSavedAt('');
         const cacheNow=new Date().toISOString();
