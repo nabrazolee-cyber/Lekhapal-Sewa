@@ -52,6 +52,7 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
   const [message,setMessage]=useState('');
   const [saveNote,setSaveNote]=useState('');
   const [savedAt,setSavedAt]=useState('');
+  const [stockSearch,setStockSearch]=useState('');
   const load=useCallback(async()=>{
     if(!businessId||!supabase){setItems([]);setMoves([]);setAccounts([]);setEntries([]);setInvoices([]);return;}
     setLoading(true);setError('');
@@ -196,6 +197,8 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
     }
     return {...i,incoming,outgoing,quantity,value};
   }),[items,moves,stockCostMethod]);
+  const stockFiltered=stock.filter(x=>`${x.name||''} ${x.item_code||''}`.toLocaleLowerCase().includes(stockSearch.trim().toLocaleLowerCase()));
+  const outOfStock=stock.filter(x=>x.quantity<=0.0000001).length;
   const cashLines=entries.filter(x=>x.account_id===accountId);
   const cashAccount=accounts.find(x=>x.id===accountId);
   const opening=(cashAccount?.opening_balance_side==='credit'?-1:1)*Number(cashAccount?.opening_balance||0);
@@ -277,8 +280,9 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
     {error&&<div className="account-error">{error}</div>}{message&&<div className="account-success">{message}</div>}
     {active==='inventory'&&<>
       <p>{t('पोस्ट भएका खरिद, बिक्री र फिर्ताका आधारमा सामानको परिमाण।','Item quantities based on posted purchases, sales and returns.',lang)}</p>
-      <div className="report-summary"><b>{t('सामान','Items',lang)}: {stock.length}</b><b>{t('स्टक मूल्याङ्कन विधि','Stock costing method',lang)}: {stockCostMethod==='fifo'?'FIFO':'Weighted Average'}</b><b>{t('कुल मौज्दात मूल्य','Total stock value',lang)}: रु. {money(stock.reduce((s,x)=>s+x.value,0))}</b></div>
-      <div className="table-wrap"><table><thead><tr><th>{t('सामान','Item',lang)}</th><th>{t('कोड','Code',lang)}</th><th>{t('एकाइ','Unit',lang)}</th><th>{t('सुरु स्टक','Opening',lang)}</th><th>{t('आएको','In',lang)}</th><th>{t('गएको','Out',lang)}</th><th>{t('हालको स्टक','Balance',lang)}</th><th>{t('अनुमानित मूल्य','Est. Value',lang)}</th></tr></thead><tbody>{stock.map(x=><tr key={x.id}><td>{x.name}</td><td>{x.item_code||'—'}</td><td>{x.unit}</td><td>{money(x.opening_stock)}</td><td>{money(x.incoming)}</td><td>{money(x.outgoing)}</td><td>{money(x.quantity)}</td><td>{money(x.value)}</td></tr>)}{!stock.length&&<tr><td colSpan="8">{t('सामान छैन।','No goods found.',lang)}</td></tr>}</tbody></table></div>
+      <div className="report-summary"><b>{t('सामान','Items',lang)}: {stock.length}</b><b>{t('स्टक सकिएका सामान','Out of stock',lang)}: {outOfStock}</b><b>{t('स्टक मूल्याङ्कन विधि','Stock costing method',lang)}: {stockCostMethod==='fifo'?'FIFO':'Weighted Average'}</b><b>{t('कुल मौज्दात मूल्य','Total stock value',lang)}: रु. {money(stock.reduce((s,x)=>s+x.value,0))}</b></div>
+      <div className="stock-toolbar"><label>{t('सामान खोज्नुहोस्','Search items',lang)}<input value={stockSearch} onChange={e=>setStockSearch(e.target.value)} placeholder={t('नाम वा सामान कोड लेख्नुहोस्','Enter item name or code',lang)}/></label><small>{stockFiltered.length} / {stock.length} {t('सामान देखाइयो','items shown',lang)}</small></div>
+      <div className="table-wrap"><table><thead><tr><th>{t('सामान','Item',lang)}</th><th>{t('कोड','Code',lang)}</th><th>{t('एकाइ','Unit',lang)}</th><th>{t('सुरु स्टक','Opening',lang)}</th><th>{t('आएको','In',lang)}</th><th>{t('गएको','Out',lang)}</th><th>{t('हालको स्टक','Balance',lang)}</th><th>{t('अनुमानित मूल्य','Est. Value',lang)}</th><th>{t('अवस्था','Status',lang)}</th></tr></thead><tbody>{stockFiltered.map(x=><tr key={x.id} className={x.quantity<=0.0000001?'stock-empty-row':''}><td>{x.name}</td><td>{x.item_code||'—'}</td><td>{x.unit}</td><td>{money(x.opening_stock)}</td><td>{money(x.incoming)}</td><td>{money(x.outgoing)}</td><td>{money(x.quantity)}</td><td>{money(x.value)}</td><td><span className={x.quantity<=0.0000001?'stock-status-empty':'stock-status-ok'}>{x.quantity<=0.0000001?t('स्टक सकियो','Out of stock',lang):t('उपलब्ध','Available',lang)}</span></td></tr>)}{!stockFiltered.length&&<tr><td colSpan="9">{t('खोजिएको सामान भेटिएन।','No matching items.',lang)}</td></tr>}</tbody></table></div>
       <button className="lightbtn" onClick={()=>downloadCsv('lekhapal-stock.csv',[[ 'Item','Code','Unit','Opening','In','Out','Balance','Estimated Value'],...stock.map(x=>[x.name,x.item_code,x.unit,x.opening_stock,x.incoming,x.outgoing,x.quantity,x.value])])}>{t('Excel / CSV डाउनलोड','Download CSV for Excel',lang)}</button>
       <p className="module-note">{t('मौज्दात मूल्य प्रारम्भिक स्टक र पोस्ट भएका स्टक आवागमनका लागत तहबाट गणना हुन्छ। यो प्रतिवेदनको मूल्यलाई आफ्नो स्टक लेजरसँग मिलाएर जाँच गर्नुहोस्।','Stock value is calculated from opening stock and the cost layers of posted stock movements. Reconcile this report with your stock ledger.',lang)}</p>
     </>}
