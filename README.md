@@ -5,7 +5,8 @@
 - Application: React + Vite
 - Backend: Supabase project (separate tenant workspaces within the app)
 - Language: Nepali and English
-- Calendar: Bikram Sambat (BS) and Gregorian (AD)
+- Calendar: Bikram Sambat (BS) 1975–2100 and Gregorian (AD) 1918-04-13–2044-04-12
+- Nepal fiscal year: 1 Shrawan through the final day of Ashadh (BS dates are converted to exact AD dates from the bundled calendar data)
 - Hosting: GitHub Pages
 
 ## Run locally
