@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase, supabaseReady } from './lib/supabase.js';
 import Accounting from './Accounting.jsx';
 import ReportsModule from './ReportsModule.jsx';
+import DashboardModule from './DashboardModule.jsx';
 import InvoiceModule from './InvoiceModule.jsx';
 import SalesDocumentsModule from './SalesDocumentsModule.jsx';
 import OperationsModule from './OperationsModule.jsx';
@@ -150,10 +151,7 @@ export default function App(){
         <div className="topright"><button className="lightbtn" onClick={()=>{const next=lang==='ne'?'en':'ne';setLang(next);localStorage.setItem('lekhapal-language',next);}}>{lang==='ne'?'English':'नेपाली'}</button><span className={supabaseReady?'status good':'status'}>{supabaseReady?(lang==='en'?'Cloud configured':'क्लाउड जडान'): (lang==='en'?'Setup required':'सेटअप आवश्यक')}</span><span className={online?'status good':'status'}>{online?(lang==='en'?'Online':'अनलाइन'):(lang==='en'?'Offline · Local mode':'अफलाइन · स्थानीय मोड')}</span>{session?<button className="lightbtn" onClick={logout}>{appText('लगआउट',lang)}</button>:<span className="avatar">LS</span>}</div>
       </header>
       <section className="content">
-        {active==='dashboard'&&<><div className="welcome"><div><span className="kicker">ACCOUNTING FOR EVERY BUSINESS</span><h2>{appText('व्यवसायको सम्पूर्ण हिसाब, एउटै ठाउँमा',lang)}</h2><p>{appText('बिक्री, खरिद, नगद, बैंक, स्टक, VAT र वित्तीय रिपोर्ट व्यवस्थित रूपमा राख्नुहोस्।',lang)}</p></div><div className="welcome-mark"><span>LS</span><small>ACCOUNTING<br/>ERP</small></div></div>
-          {!session&&<div className="notice"><b>{appText('सुरु गर्न लगइन गर्नुहोस्',lang)}</b><span>{appText('आफ्नो प्रयोगकर्ता खाताबाट लगइन गरेपछि व्यवसाय थप्न र हिसाब राख्न सक्नुहुन्छ।',lang)}</span></div>}
-          <div className="panel dashboard-workspace"><div className="section-heading"><div><span className="kicker">QUICK ACTIONS</span><h3>{appText('छिटो कारोबार सुरु गर्नुहोस्',lang)}</h3><p>{appText('दैनिक प्रयोग हुने मुख्य कामहरू यहाँबाट खोल्नुहोस्।',lang)}</p></div></div><div className="quick">{nav.filter(([id])=>['sales','purchase','vouchers','reports'].includes(id)).map(([id,ne,en])=><button key={id} onClick={()=>setActive(id)}><span className="quick-symbol">{({vouchers:'▧',sales:'↗',purchase:'↙',reports:'▥'})[id]}</span><b>{lang==='en'?en:ne}</b><small>{lang==='en'?ne:en}</small><span className="quick-arrow">→</span></button>)}</div></div>
-        </>}
+        {active==='dashboard'&&<>{!session&&<div className="notice"><b>{appText('सुरु गर्न लगइन गर्नुहोस्',lang)}</b><span>{appText('आफ्नो प्रयोगकर्ता खाताबाट लगइन गरेपछि व्यवसाय थप्न र हिसाब राख्न सक्नुहुन्छ।',lang)}</span></div>}<DashboardModule businessId={current} supabase={supabase} lang={lang} onNavigate={setActive}/></>}
         {active==='businesses'&&<div className="panel module"><span className="kicker">BUSINESS SETUP</span><h2>{appText('व्यवसाय व्यवस्थापन',lang)}</h2><p>{appText('एउटै लगइनबाट धेरै व्यवसायका छुट्टाछुट्टै हिसाब राख्न सकिन्छ।',lang)}</p>
           <div className="business-list">{businesses.map(b=><button key={b.id} className={current===b.id?'business-row chosen':'business-row'} onClick={()=>setCurrent(b.id)}><b>{b.name}</b><span>{b.business_type} · PAN {b.pan_number||'—'} · VAT {b.vat_number||'—'}</span></button>)}</div>
           {session?<form className="business-form" onSubmit={createBusiness}><h3>{appText('नयाँ व्यवसाय थप्नुहोस्',lang)}</h3>
