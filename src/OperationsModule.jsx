@@ -200,7 +200,7 @@ export default function OperationsModule({active,businessId,supabase,lang='ne'})
       const payload=rows.slice(1).map(row=>({business_id:businessId,reconciliation_id:selectedReconId,transaction_date:csvDate(row[dateIdx]),description:String(row[descIdx]||'').trim(),reference:refIdx>=0?row[refIdx]||null:null,debit:Number(String(row[debitIdx]||'0').replace(/[, ]/g,''))||0,credit:Number(String(row[creditIdx]||'0').replace(/[, ]/g,''))||0})).filter(x=>x.transaction_date&&x.description&&((x.debit>0)!==(x.credit>0)));
       if(!payload.length)throw new Error('No valid CSV rows found');
       const {error}=await supabase.from('bank_statement_lines').insert(payload);if(error)throw error;
-      setMessage(t('CSV बाट ','Imported ')+payload.length+t(' कारोबार थपियो।',' statement lines.',lang));await load();
+      setMessage(t('CSV बाट ','Imported ',lang)+payload.length+t(' कारोबार थपियो।',' statement lines.',lang));await load();
     }catch(err){setError(err.message||String(err));}
     finally{e.target.value='';}
   }
