@@ -1,4 +1,5 @@
 import { BikramDatePicker } from '@inicrea/bikram-sambat-react';
+import { adToBs, formatBs } from '@inicrea/bikram-sambat-core';
 import '@inicrea/bikram-sambat-react/styles.css';
 
 export default function DualDateField({label,value,onChange,lang='ne',required=false}){
@@ -16,6 +17,7 @@ export default function DualDateField({label,value,onChange,lang='ne',required=f
       className="lekhapal-bikram-picker"
       aria-label={label||'Date'}
     />
+    {value&&<small className="dual-date-equivalent">{(()=>{try{return `BS: ${formatBs(adToBs(value),'YYYY-MM-DD',{locale:lang==='en'?'en':'ne'})} · AD: ${value}`;}catch{return `AD: ${value}`;}})()}</small>}
     <small className="dual-date-equivalent">BS १९७५ देखि २१०० सम्म · AD 1918-04-13 देखि 2044-04-12 सम्म</small>
   </div>;
 }
