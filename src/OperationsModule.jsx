@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adToBs, bsToAd, formatBs, daysInBsMonth } from '@inicrea/bikram-sambat-core';
 import { fetchAllRows } from './lib/fetchAllRows.js';
+import { nepalTodayIso } from './lib/nepalFiscalYear.js';
 
 const t = (ne,en,lang) => lang==='en'?en:ne;
 const money = n => new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
 const isoDate = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-const currentBsMonth = () => {const d=adToBs(new Date());return {year:d.year,month:d.month};};
+const currentBsMonth = () => {const d=adToBs(nepalTodayIso());return {year:d.year,month:d.month};};
 const dualDate = value => {if(!value)return '—';try{const d=adToBs(value);return `${value} / ${d.year}-${String(d.month).padStart(2,'0')}-${String(d.day).padStart(2,'0')}`;}catch{return value;}};
 const downloadCsv = (name, rows) => {
   const csv = rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
