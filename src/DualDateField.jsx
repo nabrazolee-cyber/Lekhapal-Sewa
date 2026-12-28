@@ -1,24 +1,21 @@
-import { BikramDatePicker } from '@inicrea/bikram-sambat-react';
 import { adToBs, formatBs } from '@inicrea/bikram-sambat-core';
-import '@inicrea/bikram-sambat-react/styles.css';
 
-export default function DualDateField({label,value,onChange,lang='ne',required=false}){
+const MIN_DATE = '1918-04-13';
+const MAX_DATE = '2044-04-12';
+
+export default function DualDateField({label,value,onChange,lang='ne',required=false,disabled=false}){
+  let bsLabel = '';
+  if(value){try{bsLabel=formatBs(adToBs(value),'YYYY-MM-DD',{locale:lang==='en'?'en':'ne'});}catch{bsLabel='';}}
   return <div className="dual-date-field">
     {label&&<label className="dual-date-label">{label}{required&&<span> *</span>}</label>}
-    <BikramDatePicker
-      value={value||''}
-      onChange={nextValue=>onChange(nextValue)}
-      locale={lang==='en'?'en':'ne'}
-      valueFormat="AD"
-      min="1918-04-13"
-      max="2044-04-12"
-      required={required}
-      editable={false}
-      placeholder={lang==='en'?'Select date (BS / AD)':'मिति छान्नुहोस् (वि.सं. / ई.सं.)'}
-      className="lekhapal-bikram-picker"
-      aria-label={label||'Date'}
-    />
-    {value&&<small className="dual-date-equivalent">{(()=>{try{return `BS: ${formatBs(adToBs(value),'YYYY-MM-DD',{locale:lang==='en'?'en':'ne'})} · AD: ${value}`;}catch{return `AD: ${value}`;}})()}</small>}
-    <small className="dual-date-equivalent">BS १९७५ देखि २१०० सम्म · AD 1918-04-13 देखि 2044-04-12 सम्म</small>
+    <div className="dual-date-input-wrap">
+      <input type="date" value={value||''} onChange={event=>onChange(event.target.value)} min={MIN_DATE} max={MAX_DATE} required={required} disabled={disabled} className="dual-date-input" aria-label={label||'Date'}/>
+      <span className="dual-date-calendar-mark" aria-hidden="true">▦</span>
+    </div>
+    <div className="dual-date-meta" aria-live="polite">
+      <span className="dual-date-bs"><b>{lang==='en'?'B.S.':'वि.सं.'}</b> {bsLabel||(lang==='en'?'Select a date to see Bikram Sambat':'मिति छान्दा वि.सं. मिति देखिन्छ')}</span>
+      <span className="dual-date-ad"><b>{lang==='en'?'A.D.':'ई.सं.'}</b> {value||'—'}</span>
+    </div>
+    <small className="dual-date-hint">{lang==='en'?'Choose a date using the calendar. Both calendars are shown automatically.':'क्यालेन्डरबाट मिति छान्नुहोस्। वि.सं. र ई.सं. दुवै मिति स्वतः देखिन्छन्।'}</small>
   </div>;
 }
