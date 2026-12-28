@@ -3,6 +3,7 @@ import { queueMasterDraft, queueVoucherDraft, getPendingVoucherDrafts, saveBusin
 import DualDateField from './DualDateField.jsx';
 import { currentNepalFiscalYear, validateNepalFiscalYear } from './lib/nepalFiscalYear.js';
 import { fetchAllRows } from './lib/fetchAllRows.js';
+import { nepalTodayIso } from './lib/nepalFiscalYear.js';
 
 const configs = {
   accounts: { table: 'accounts', title: 'खाताहरू', description: 'व्यवसायका सम्पत्ति, दायित्व, पूँजी, आम्दानी र खर्चका खाता व्यवस्थापन गर्नुहोस्।', fields: [
@@ -30,7 +31,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
   const [message,setMessage] = useState('');
   const [form,setForm] = useState({});
   const [fiscalForm,setFiscalForm] = useState({name:'',start_date:'',end_date:''});
-  const [voucher,setVoucher] = useState({ voucher_type:'journal', voucher_date:[new Date().getFullYear(),String(new Date().getMonth()+1).padStart(2,'0'),String(new Date().getDate()).padStart(2,'0')].join('-'), voucher_number:'', narration:'', debit_account:'', credit_account:'', amount:'', fiscal_year_id:'' });
+  const [voucher,setVoucher] = useState({ voucher_type:'journal', voucher_date:nepalTodayIso(), voucher_number:'', narration:'', debit_account:'', credit_account:'', amount:'', fiscal_year_id:'' });
   const config = configs[active];
 
   const load = useCallback(async () => {
