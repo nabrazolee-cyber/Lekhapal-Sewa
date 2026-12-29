@@ -52,8 +52,22 @@ export async function syncQueuedInvoiceDrafts(supabase,userId){
     Number(existing.taxable_amount)===Number(syncDraft.taxable_amount)&&
     Number(existing.vat_amount)===Number(syncDraft.vat_amount)&&
     Number(existing.grand_total)===Number(syncDraft.grand_total);
-   if(!sameHeader)break;
-   if(existing.status==='cancelled')break;
+   if(!sameHeader||existing.status==='cancelled')break;
+   const {data:existingLines,error:linesLookupError}=await supabase.from('invoice_lines')
+    .select('item_id,original_invoice_line_id,description,unit,quantity,rate,discount_amount,vat_rate,line_order')
+    .eq('business_id',syncDraft.business_id).eq('invoice_id',existing.id).order('line_order');
+   if(linesLookupError)break;
+   const expectedLines=[...(syncDraft.lines||[])];
+   const sameLines=(existingLines||[]).length===expectedLines.length&&expectedLines.every((line,index)=>{
+    const saved=existingLines[index];
+    return saved.item_id===(line.item_id||null)&&
+     (saved.original_invoice_line_id||null)===(line.original_invoice_line_id||null)&&
+     saved.description===line.description&&saved.unit===(line.unit||'pcs')&&
+     Number(saved.quantity)===Number(line.quantity)&&Number(saved.rate)===Number(line.rate)&&
+     Number(saved.discount_amount)===Number(line.discount_amount||0)&&
+     Number(saved.vat_rate)===Number(line.vat_rate||0)&&Number(saved.line_order)===index+1;
+   });
+   if(!sameLines)break;
    await db.delete('invoiceDrafts',draft.local_id);synced++;continue;
   }
   let syncError=null;
