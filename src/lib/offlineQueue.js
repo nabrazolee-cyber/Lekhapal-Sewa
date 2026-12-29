@@ -53,7 +53,7 @@ export async function syncQueuedInvoiceDrafts(supabase,userId){
     Number(existing.vat_amount)===Number(syncDraft.vat_amount)&&
     Number(existing.grand_total)===Number(syncDraft.grand_total);
    if(!sameHeader)break;
-   if(existing.status==='draft')break;
+   if(existing.status==='cancelled')break;
    await db.delete('invoiceDrafts',draft.local_id);synced++;continue;
   }
   let syncError=null;
