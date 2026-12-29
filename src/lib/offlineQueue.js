@@ -125,8 +125,8 @@ export async function syncQueuedVoucherDrafts(supabase,userId){
   if(existing?.status==='posted'){
    await db.delete('voucherDrafts',draft.local_id);synced++;continue;
   }
-  const {error:postError}=await supabase.from('vouchers').update({status:'posted'}).eq('id',voucherId).eq('business_id',draft.business_id).eq('status','draft');
-  if(postError)break;
+  const {data:posted,error:postError}=await supabase.from('vouchers').update({status:'posted'}).eq('id',voucherId).eq('business_id',draft.business_id).eq('status','draft').select('id').maybeSingle();
+  if(postError||(!posted&&existing?.status!=='posted'))break;
   await db.delete('voucherDrafts',draft.local_id);synced++;
  }
  const remaining=(await db.getAll('voucherDrafts')).filter(x=>x.user_id===userId).length;
