@@ -40,3 +40,9 @@ This repository contains only the Lekhapal Sewa application. The Alternative Bus
 
 ## Repository separation
 The accounting application is maintained independently from the company website repository.
+
+## Product scope
+
+Included: dashboard, sales and purchase invoices/returns, quotations and delivery challans, customers and suppliers, items and basic stock, vouchers, cash and bank, VAT, financial reports, fiscal years, users and business settings.
+
+Excluded: ERP-only modules such as manufacturing and production planning, HR/payroll, project management, multi-branch office administration, complex warehouse management and enterprise supply-chain management.
