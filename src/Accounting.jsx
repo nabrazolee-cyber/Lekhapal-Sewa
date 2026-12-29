@@ -161,8 +161,8 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
       ];
       const {error:le}=await supabase.from('voucher_lines').insert(lines);
       if(le){setError('भौचर ड्राफ्ट बन्यो तर लाइन सुरक्षित भएन: '+le.message+' । ड्राफ्ट हटाइएको छैन; भौचर सूचीमा जाँच गर्नुहोस्।');await load();return;}
-      const {error:pe}=await supabase.from('vouchers').update({status:'posted'}).eq('id',head.id).eq('business_id',businessId).eq('status','draft');
-      if(pe){setError('भौचर लाइन सुरक्षित भयो तर पोस्ट हुन सकेन: '+pe.message);await load();return;}
+      const {data:posted,error:pe}=await supabase.from('vouchers').update({status:'posted'}).eq('id',head.id).eq('business_id',businessId).eq('status','draft').select('id').maybeSingle();
+      if(pe||!posted){setError('भौचर लाइन सुरक्षित भयो तर पोस्ट हुन सकेन: '+(pe?.message||'भौचरको स्थिति परिवर्तन भएको हुन सक्छ। सूचीमा जाँच गर्नुहोस्।'));await load();return;}
       setVoucher(old=>({...old,voucher_number:'',narration:'',amount:''}));setMessage('सन्तुलित भौचर पोस्ट भयो।');await load();
     }catch(err){
       setError((lang==='en'?'Could not save voucher: ':'भौचर सुरक्षित गर्न सकिएन: ')+(err.message||String(err)));
