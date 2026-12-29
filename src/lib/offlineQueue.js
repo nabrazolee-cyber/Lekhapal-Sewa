@@ -25,38 +25,49 @@ export async function getBusinessSnapshot(businessId){const db=await dbPromise;r
 export async function syncQueuedInvoiceDrafts(supabase,userId){
  if(!supabase||!userId||!navigator.onLine)return {synced:0,remaining:0};
  const db=await dbPromise;
- const all=await db.getAll('invoiceDrafts');
- const pending=all.filter(x=>x.user_id===userId);
+ const pending=(await db.getAll('invoiceDrafts')).filter(x=>x.user_id===userId).sort((a,b)=>a.queued_at.localeCompare(b.queued_at));
  let synced=0;
  for(const draft of pending){
-  const {data:existing,error:lookupError}=await supabase.from('invoices').select('id')
-   .eq('business_id',draft.business_id).eq('invoice_type',draft.invoice_type).eq('invoice_number',draft.invoice_number).maybeSingle();
-  if(lookupError)continue;
-  if(existing){await db.delete('invoiceDrafts',draft.local_id);synced++;continue;}
-  let syncError=null;
-  if(draft.invoice_type==='sales_return'||draft.invoice_type==='purchase_return'){
+  let syncDraft=draft;
+  if(!syncDraft.sync_invoice_number){
    const {data:reservedNumber,error:reserveError}=await supabase.rpc('reserve_invoice_number',{
-    p_business_id:draft.business_id,p_invoice_type:draft.invoice_type
+    p_business_id:draft.business_id,p_fiscal_year_id:draft.fiscal_year_id,p_invoice_type:draft.invoice_type
    });
    if(reserveError||!reservedNumber)break;
-   const syncDraft={...draft,invoice_number:reservedNumber};
+   syncDraft={...draft,sync_invoice_number:reservedNumber};
    await db.put('invoiceDrafts',syncDraft);
+  }
+  const {data:existing,error:lookupError}=await supabase.from('invoices')
+   .select('id,invoice_type,invoice_date,contact_id,status,subtotal,discount_total,taxable_amount,vat_amount,grand_total,original_invoice_id')
+   .eq('business_id',syncDraft.business_id).eq('invoice_type',syncDraft.invoice_type)
+   .eq('invoice_number',syncDraft.sync_invoice_number).maybeSingle();
+  if(lookupError)break;
+  if(existing){
+   const sameHeader=existing.invoice_type===syncDraft.invoice_type&&
+    existing.invoice_date===syncDraft.invoice_date&&
+    existing.contact_id===syncDraft.contact_id&&
+    (existing.original_invoice_id||null)===(syncDraft.original_invoice_id||null)&&
+    Number(existing.subtotal)===Number(syncDraft.subtotal)&&
+    Number(existing.discount_total)===Number(syncDraft.discount_total)&&
+    Number(existing.taxable_amount)===Number(syncDraft.taxable_amount)&&
+    Number(existing.vat_amount)===Number(syncDraft.vat_amount)&&
+    Number(existing.grand_total)===Number(syncDraft.grand_total);
+   if(!sameHeader)break;
+   if(existing.status==='draft')break;
+   await db.delete('invoiceDrafts',draft.local_id);synced++;continue;
+  }
+  let syncError=null;
+  if(syncDraft.invoice_type==='sales_return'||syncDraft.invoice_type==='purchase_return'){
    const {error}=await supabase.rpc('create_invoice_return_draft',{
     p_business_id:syncDraft.business_id,p_fiscal_year_id:syncDraft.fiscal_year_id,p_invoice_type:syncDraft.invoice_type,
-    p_invoice_number:syncDraft.invoice_number,p_invoice_date:syncDraft.invoice_date,p_contact_id:syncDraft.contact_id,
+    p_invoice_number:syncDraft.sync_invoice_number,p_invoice_date:syncDraft.invoice_date,p_contact_id:syncDraft.contact_id,
     p_narration:syncDraft.narration,p_lines:syncDraft.lines,p_original_invoice_id:syncDraft.original_invoice_id
    });
    syncError=error;
   }else{
-   const {data:reservedNumber,error:reserveError}=await supabase.rpc('reserve_invoice_number',{
-    p_business_id:draft.business_id,p_invoice_type:draft.invoice_type
-   });
-   if(reserveError||!reservedNumber)break;
-   const syncDraft={...draft,invoice_number:reservedNumber};
-   await db.put('invoiceDrafts',syncDraft);
    const {error}=await supabase.rpc('create_invoice_draft',{
     p_business_id:syncDraft.business_id,p_fiscal_year_id:syncDraft.fiscal_year_id,p_invoice_type:syncDraft.invoice_type,
-    p_invoice_number:syncDraft.invoice_number,p_invoice_date:syncDraft.invoice_date,p_contact_id:syncDraft.contact_id,
+    p_invoice_number:syncDraft.sync_invoice_number,p_invoice_date:syncDraft.invoice_date,p_contact_id:syncDraft.contact_id,
     p_narration:syncDraft.narration,p_lines:syncDraft.lines
    });
    syncError=error;
