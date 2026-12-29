@@ -100,12 +100,27 @@ export default function App(){
     return()=>{active=false;window.removeEventListener('online',sync);};
   },[session,supabase,lang]);
   async function login(e){
-    e.preventDefault(); setBusy(true); setNotice('');
-    const result = authMode==='signup'
-      ? await supabase.auth.signUp({email,password})
-      : await supabase.auth.signInWithPassword({email,password});
-    setNotice(result.error ? result.error.message : (authMode==='signup' ? 'दर्ता अनुरोध सफल भयो। इमेल पुष्टि आवश्यक हुन सक्छ।' : 'लगइन सफल भयो।'));
-    setBusy(false);
+    e.preventDefault();
+    setNotice('');
+    if(!supabase){
+      setNotice(lang==='en'
+        ? 'Cloud database is not configured. Please configure the Supabase URL and publishable key.'
+        : 'क्लाउड डेटाबेस जडान भएको छैन। कृपया Supabase URL र Publishable Key सेटअप गर्नुहोस्।');
+      return;
+    }
+    setBusy(true);
+    try{
+      const result = authMode==='signup'
+        ? await supabase.auth.signUp({email,password})
+        : await supabase.auth.signInWithPassword({email,password});
+      setNotice(result.error
+        ? result.error.message
+        : (authMode==='signup' ? 'दर्ता अनुरोध सफल भयो। इमेल पुष्टि आवश्यक हुन सक्छ।' : 'लगइन सफल भयो।'));
+    }catch(error){
+      setNotice(error?.message||'Authentication failed. Please try again.');
+    }finally{
+      setBusy(false);
+    }
   }
   async function createBusiness(e){
     e.preventDefault();
