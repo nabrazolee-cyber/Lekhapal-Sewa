@@ -152,17 +152,22 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
       }catch(err){setError(err.message||String(err));}
       setSaving(false);return;
     }
-    const {data:head,error:he}=await supabase.from('vouchers').insert({business_id:businessId,fiscal_year_id:voucher.fiscal_year_id,voucher_number:number,voucher_type:voucher.voucher_type,voucher_date:voucher.voucher_date,narration:voucher.narration||null,status:'draft',total_debit:amount,total_credit:amount}).select('id').single();
-    if(he){setError(he.message);setSaving(false);return;}
-    const lines=[
-      {voucher_id:head.id,business_id:businessId,account_id:voucher.debit_account,contact_id:voucher.contact_id||null,debit:amount,credit:0,line_order:1,description:voucher.narration||null},
-      {voucher_id:head.id,business_id:businessId,account_id:voucher.credit_account,contact_id:voucher.contact_id||null,debit:0,credit:amount,line_order:2,description:voucher.narration||null}
-    ];
-    const {error:le}=await supabase.from('voucher_lines').insert(lines);
-    if(le){setError('भौचर ड्राफ्ट बन्यो तर लाइन सुरक्षित भएन: '+le.message+' । ड्राफ्ट हटाइएको छैन; भौचर सूचीमा जाँच गर्नुहोस्।');setSaving(false);await load();return;}
-    const {error:pe}=await supabase.from('vouchers').update({status:'posted'}).eq('id',head.id).eq('business_id',businessId);
-    if(pe){setError('भौचर लाइन सुरक्षित भयो तर पोस्ट हुन सकेन: '+pe.message);setSaving(false);await load();return;}
-    setVoucher(old=>({...old,voucher_number:'',narration:'',amount:''}));setMessage('सन्तुलित भौचर पोस्ट भयो।');await load();setSaving(false);
+    try{
+      const {data:head,error:he}=await supabase.from('vouchers').insert({business_id:businessId,fiscal_year_id:voucher.fiscal_year_id,voucher_number:number,voucher_type:voucher.voucher_type,voucher_date:voucher.voucher_date,narration:voucher.narration||null,status:'draft',total_debit:amount,total_credit:amount}).select('id').single();
+      if(he){setError(he.message);return;}
+      const lines=[
+        {voucher_id:head.id,business_id:businessId,account_id:voucher.debit_account,contact_id:voucher.contact_id||null,debit:amount,credit:0,line_order:1,description:voucher.narration||null},
+        {voucher_id:head.id,business_id:businessId,account_id:voucher.credit_account,contact_id:voucher.contact_id||null,debit:0,credit:amount,line_order:2,description:voucher.narration||null}
+      ];
+      const {error:le}=await supabase.from('voucher_lines').insert(lines);
+      if(le){setError('भौचर ड्राफ्ट बन्यो तर लाइन सुरक्षित भएन: '+le.message+' । ड्राफ्ट हटाइएको छैन; भौचर सूचीमा जाँच गर्नुहोस्।');await load();return;}
+      const {error:pe}=await supabase.from('vouchers').update({status:'posted'}).eq('id',head.id).eq('business_id',businessId).eq('status','draft');
+      if(pe){setError('भौचर लाइन सुरक्षित भयो तर पोस्ट हुन सकेन: '+pe.message);await load();return;}
+      setVoucher(old=>({...old,voucher_number:'',narration:'',amount:''}));setMessage('सन्तुलित भौचर पोस्ट भयो।');await load();
+    }catch(err){
+      setError((lang==='en'?'Could not save voucher: ':'भौचर सुरक्षित गर्न सकिएन: ')+(err.message||String(err)));
+      try{await load();}catch{}
+    }finally{setSaving(false);}
   }
   async function addFiscalYear(e) {
     e.preventDefault();
