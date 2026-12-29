@@ -58,7 +58,7 @@
 .dual-date-field .bikram-picker__popover{max-width:min(100vw - 32px,360px);}
 
 
-/* Lekhapal ERP workspace refresh */
+/* Lekhapal Sewa billing and accounting workspace */
 :root{--app-navy:#102f46;--app-blue:#1d5878;--app-gold:#d7ad68;--app-ink:#203747;--app-muted:#718493;--app-line:#e2e9ee;--app-bg:#f2f5f8}
 body{background:var(--app-bg);color:var(--app-ink)}
 .layout{min-height:100vh;background:var(--app-bg)}
