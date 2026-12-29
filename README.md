@@ -1,6 +1,6 @@
 # Lekhapal Sewa
 
-**Standalone repository for Lekhapal Sewa accounting and billing software.**
+**Standalone repository for Lekhapal Sewa billing and accounting software (not an ERP).**
 
 - Application: React + Vite
 - Backend: Supabase project (separate tenant workspaces within the app)
