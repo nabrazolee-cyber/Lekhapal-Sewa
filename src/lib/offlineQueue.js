@@ -98,7 +98,7 @@ export async function getPendingVoucherDrafts(businessId,userId){const db=await 
 export async function removePendingVoucherDraft(localId){const db=await dbPromise;await db.delete('voucherDrafts',localId);}
 export async function syncQueuedVoucherDrafts(supabase,userId){
  if(!supabase||!userId||!navigator.onLine)return {synced:0,remaining:0};
- const db=await dbPromise;const pending=(await db.getAll('voucherDrafts')).filter(x=>x.user_id===userId);let synced=0;
+ const db=await dbPromise;const pending=(await db.getAll('voucherDrafts')).filter(x=>x.user_id===userId).sort((a,b)=>a.queued_at.localeCompare(b.queued_at));let synced=0;
  for(const draft of pending){
   const {data:existing,error:lookupError}=await supabase.from('vouchers').select('id,status,fiscal_year_id,voucher_type,voucher_date,total_debit,total_credit').eq('business_id',draft.business_id).eq('voucher_number',draft.voucher_number).maybeSingle();
   if(lookupError)break;
