@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { queueMasterDraft, queueVoucherDraft, getPendingVoucherDrafts, saveBusinessSnapshot, getBusinessSnapshot } from './lib/offlineQueue.js';
 import DualDateField from './DualDateField.jsx';
 import { currentNepalFiscalYear, validateNepalFiscalYear } from './lib/nepalFiscalYear.js';
@@ -28,6 +28,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
   const [pendingVouchers,setPendingVouchers] = useState([]);
   const [loading,setLoading] = useState(false);
   const [saving,setSaving] = useState(false);
+  const voucherSubmitGuard=useRef(false);
   const [error,setError] = useState('');
   const [message,setMessage] = useState('');
   const [form,setForm] = useState({});
@@ -121,24 +122,27 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     return {};
   }
   async function createVoucher(e) {
-    e.preventDefault(); setSaving(true); setError('');setMessage('');
+    e.preventDefault();
+    if(voucherSubmitGuard.current)return;
+    voucherSubmitGuard.current=true;
+    setSaving(true); setError('');setMessage('');
     const amount=Number(voucher.amount);
-    if(!voucher.fiscal_year_id){setError('पहिले व्यवसायको आर्थिक वर्ष थप्नुहोस्।');setSaving(false);return;}
-    if(!voucher.debit_account||!voucher.credit_account||voucher.debit_account===voucher.credit_account||!Number.isFinite(amount)||amount<=0){setError('फरक दुई खाता र शून्यभन्दा बढी रकम छान्नुहोस्।');setSaving(false);return;}
+    if(!voucher.fiscal_year_id){setError('पहिले व्यवसायको आर्थिक वर्ष थप्नुहोस्।');setSaving(false);voucherSubmitGuard.current=false;return;}
+    if(!voucher.debit_account||!voucher.credit_account||voucher.debit_account===voucher.credit_account||!Number.isFinite(amount)||amount<=0){setError('फरक दुई खाता र शून्यभन्दा बढी रकम छान्नुहोस्।');setSaving(false);voucherSubmitGuard.current=false;return;}
     const debit=accounts.find(a=>a.id===voucher.debit_account),credit=accounts.find(a=>a.id===voucher.credit_account),party=contacts.find(c=>c.id===voucher.contact_id);
     const cashBank=a=>['SYS-CASH','SYS-BANK'].includes(a?.code);
-    if([debit?.code,credit?.code].some(code=>['SYS-AR','SYS-AP'].includes(code))&&!party){setError('Trade Receivables वा Trade Payables प्रयोग गर्दा सम्बन्धित ग्राहक / सप्लायर छान्नुहोस्।');setSaving(false);return;}
+    if([debit?.code,credit?.code].some(code=>['SYS-AR','SYS-AP'].includes(code))&&!party){setError('Trade Receivables वा Trade Payables प्रयोग गर्दा सम्बन्धित ग्राहक / सप्लायर छान्नुहोस्।');setSaving(false);voucherSubmitGuard.current=false;return;}
     if(voucher.voucher_type==='payment'){
-      if(party&&(!['supplier','both'].includes(party.contact_type)||debit?.code!=='SYS-AP'||!cashBank(credit))){setError('सप्लायर भुक्तानीमा सप्लायर छानेर डेबिटमा Trade Payables र क्रेडिटमा Cash/Bank खाता छान्नुहोस्।');setSaving(false);return;}
-      if(!party&&!cashBank(credit)){setError('भुक्तानी भौचरको क्रेडिट खाता Cash वा Bank हुनुपर्छ।');setSaving(false);return;}
+      if(party&&(!['supplier','both'].includes(party.contact_type)||debit?.code!=='SYS-AP'||!cashBank(credit))){setError('सप्लायर भुक्तानीमा सप्लायर छानेर डेबिटमा Trade Payables र क्रेडिटमा Cash/Bank खाता छान्नुहोस्।');setSaving(false);voucherSubmitGuard.current=false;return;}
+      if(!party&&!cashBank(credit)){setError('भुक्तानी भौचरको क्रेडिट खाता Cash वा Bank हुनुपर्छ।');setSaving(false);voucherSubmitGuard.current=false;return;}
     }
     if(voucher.voucher_type==='receipt'){
-      if(party&&(!['customer','both'].includes(party.contact_type)||credit?.code!=='SYS-AR'||!cashBank(debit))){setError('ग्राहकबाट प्राप्तिमा ग्राहक छानेर डेबिटमा Cash/Bank र क्रेडिटमा Trade Receivables खाता छान्नुहोस्।');setSaving(false);return;}
-      if(!party&&!cashBank(debit)){setError('प्राप्ति भौचरको डेबिट खाता Cash वा Bank हुनुपर्छ।');setSaving(false);return;}
+      if(party&&(!['customer','both'].includes(party.contact_type)||credit?.code!=='SYS-AR'||!cashBank(debit))){setError('ग्राहकबाट प्राप्तिमा ग्राहक छानेर डेबिटमा Cash/Bank र क्रेडिटमा Trade Receivables खाता छान्नुहोस्।');setSaving(false);voucherSubmitGuard.current=false;return;}
+      if(!party&&!cashBank(debit)){setError('प्राप्ति भौचरको डेबिट खाता Cash वा Bank हुनुपर्छ।');setSaving(false);voucherSubmitGuard.current=false;return;}
     }
-    if(voucher.voucher_type==='contra'&&(!cashBank(debit)||!cashBank(credit))){setError('कन्ट्रा भौचरमा डेबिट र क्रेडिट दुवै Cash/Bank खाता हुनुपर्छ।');setSaving(false);return;}
+    if(voucher.voucher_type==='contra'&&(!cashBank(debit)||!cashBank(credit))){setError('कन्ट्रा भौचरमा डेबिट र क्रेडिट दुवै Cash/Bank खाता हुनुपर्छ।');setSaving(false);voucherSubmitGuard.current=false;return;}
     const year=years.find(y=>y.id===voucher.fiscal_year_id);
-    if(year&&(voucher.voucher_date<year.start_date||voucher.voucher_date>year.end_date)){setError('भौचर मिति छानिएको आर्थिक वर्षभित्र हुनुपर्छ।');setSaving(false);return;}
+    if(year&&(voucher.voucher_date<year.start_date||voucher.voucher_date>year.end_date)){setError('भौचर मिति छानिएको आर्थिक वर्षभित्र हुनुपर्छ।');setSaving(false);voucherSubmitGuard.current=false;return;}
     const prefix=({journal:'JV',payment:'PV',receipt:'RV',contra:'CV'})[voucher.voucher_type]||'JV';
     const number=voucher.voucher_number.trim()||(prefix+'-'+voucher.voucher_date.replaceAll('-','')+'-'+Date.now().toString());
     if(!navigator.onLine){
@@ -150,7 +154,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
         setVoucher(old=>({...old,voucher_number:'',narration:'',amount:''}));
         setMessage(lang==='en'?'Voucher saved on this device. It will sync when online.':'भौचर यस उपकरणमा सुरक्षित भयो। इन्टरनेट आएपछि Sync हुनेछ।');
       }catch(err){setError(err.message||String(err));}
-      setSaving(false);return;
+      setSaving(false);voucherSubmitGuard.current=false;return;
     }
     try{
       const {data:head,error:he}=await supabase.from('vouchers').insert({business_id:businessId,fiscal_year_id:voucher.fiscal_year_id,voucher_number:number,voucher_type:voucher.voucher_type,voucher_date:voucher.voucher_date,narration:voucher.narration||null,status:'draft',total_debit:amount,total_credit:amount}).select('id').single();
@@ -167,7 +171,7 @@ export default function Accounting({ active, businessId, supabase, lang='ne' }) 
     }catch(err){
       setError((lang==='en'?'Could not save voucher: ':'भौचर सुरक्षित गर्न सकिएन: ')+(err.message||String(err)));
       try{await load();}catch{}
-    }finally{setSaving(false);}
+    }finally{setSaving(false);voucherSubmitGuard.current=false;}
   }
   async function addFiscalYear(e) {
     e.preventDefault();
