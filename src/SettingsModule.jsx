@@ -7,7 +7,7 @@ const displayDualDate=(value,lang)=>{try{return <span className="settings-dual-d
 
 const t=(ne,en,lang)=>lang==='en'?en:ne;
 export default function SettingsModule({businessId,supabase,lang='ne'}){
-  const [business,setBusiness]=useState({name:'',business_type:'general',pan_number:'',vat_number:'',address:'',phone:'',email:'',stock_cost_method:'weighted_average',office_type:'head_office',branch_code:'01'});
+  const [business,setBusiness]=useState({name:'',business_type:'general',pan_number:'',vat_number:'',address:'',phone:'',email:'',stock_cost_method:'weighted_average'});
   const [years,setYears]=useState([]);
   const [yearForm,setYearForm]=useState({name:'',start_date:'',end_date:'',is_active:true});
   const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
@@ -17,7 +17,7 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
     if(!businessId||!supabase)return;
     setLoading(true);setError('');
     const [b,y]=await Promise.all([
-      supabase.from('businesses').select('name,business_type,pan_number,vat_number,address,phone,email,stock_cost_method,office_type,branch_code').eq('id',businessId).single(),
+      supabase.from('businesses').select('name,business_type,pan_number,vat_number,address,phone,email,stock_cost_method').eq('id',businessId).single(),
       supabase.from('fiscal_years').select('id,name,start_date,end_date,is_active').eq('business_id',businessId).order('start_date',{ascending:false})
     ]);
     if(b.error||y.error)setError((b.error||y.error).message);
@@ -31,7 +31,7 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
     const {error}=await supabase.from('businesses').update({
       name:business.name.trim(),business_type:business.business_type,
       pan_number:business.pan_number||null,vat_number:business.vat_number||null,
-      address:business.address||null,phone:business.phone||null,email:business.email||null,stock_cost_method:business.stock_cost_method||'weighted_average',office_type:business.office_type||'head_office',branch_code:business.office_type==='branch'?(business.branch_code||'01'):null
+      address:business.address||null,phone:business.phone||null,email:business.email||null,stock_cost_method:business.stock_cost_method||'weighted_average'
     }).eq('id',businessId);
     if(error)setError(error.message);
     else setMessage(t('व्यवसाय विवरण सुरक्षित भयो।','Business details saved.',lang));
@@ -90,10 +90,8 @@ export default function SettingsModule({businessId,supabase,lang='ne'}){
         <h3>{t('व्यवसाय विवरण','Business Profile',lang)}</h3>
         <label>{t('व्यवसायको नाम','Business Name',lang)}<input required value={business.name} onChange={e=>setBusiness({...business,name:e.target.value})}/></label>
         <label>{t('व्यवसायको प्रकार','Business Type',lang)}<select value={business.business_type||'general'} onChange={e=>setBusiness({...business,business_type:e.target.value})}>
-          {['general','retail','wholesale','service','hotel','manufacturing','construction','other'].map(v=><option key={v} value={v}>{v}</option>)}
+          {['general','retail','wholesale','service','hotel','construction','other'].map(v=><option key={v} value={v}>{v}</option>)}
         </select></label>
-        <label>{t('कार्यालयको प्रकार','Office Type',lang)}<select value={business.office_type||'head_office'} onChange={e=>setBusiness({...business,office_type:e.target.value})}><option value="head_office">{t('मुख्य कार्यालय (HO)','Head Office (HO)',lang)}</option><option value="branch">{t('शाखा कार्यालय (BR)','Branch Office (BR)',lang)}</option></select></label>
-        {business.office_type==='branch'&&<label>{t('शाखा कोड','Branch Code',lang)}<input value={business.branch_code||'01'} maxLength={10} onChange={e=>setBusiness({...business,branch_code:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')})} placeholder="01"/><small>{t('जस्तै 01, 02 वा KTM। बिल नम्बरमा BR01 जस्तो कोड देखिन्छ।','For example 01, 02 or KTM. Invoice numbers will show a code such as BR01.',lang)}</small></label>}
         <label>{t('स्टक मूल्याङ्कन विधि','Stock Costing Method',lang)}<select value={business.stock_cost_method||'weighted_average'} onChange={e=>setBusiness({...business,stock_cost_method:e.target.value})}><option value="weighted_average">Weighted Average</option><option value="fifo">FIFO</option></select><small>{t('यो विधि नयाँ पोस्ट हुने कारोबारमा लागू हुन्छ। पुराना पोस्ट भएका कारोबार पुनः गणना हुँदैनन्।','Applies to newly posted transactions. Existing posted transactions are not recalculated.',lang)}</small></label>
         <label>PAN Number<input value={business.pan_number||''} onChange={e=>setBusiness({...business,pan_number:e.target.value})}/></label>
         <label>VAT Number<input value={business.vat_number||''} onChange={e=>setBusiness({...business,vat_number:e.target.value})}/></label>
