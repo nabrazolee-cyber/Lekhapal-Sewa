@@ -75,11 +75,17 @@ export async function syncQueuedVoucherDrafts(supabase,userId){
  if(!supabase||!userId||!navigator.onLine)return {synced:0,remaining:0};
  const db=await dbPromise;const pending=(await db.getAll('voucherDrafts')).filter(x=>x.user_id===userId);let synced=0;
  for(const draft of pending){
-  const {data:existing,error:lookupError}=await supabase.from('vouchers').select('id,status').eq('business_id',draft.business_id).eq('voucher_number',draft.voucher_number).maybeSingle();
+  const {data:existing,error:lookupError}=await supabase.from('vouchers').select('id,status,fiscal_year_id,voucher_type,voucher_date,total_debit,total_credit').eq('business_id',draft.business_id).eq('voucher_number',draft.voucher_number).maybeSingle();
   if(lookupError)break;
   const amount=Number(draft.amount);
   let voucherId=existing?.id;
-  if(existing?.status==='posted'){await db.delete('voucherDrafts',draft.local_id);synced++;continue;}
+  if(existing&&(
+   existing.fiscal_year_id!==draft.fiscal_year_id||
+   existing.voucher_type!==draft.voucher_type||
+   existing.voucher_date!==draft.voucher_date||
+   Number(existing.total_debit)!==amount||
+   Number(existing.total_credit)!==amount
+  ))break;
   if(!voucherId){
    const {data:head,error:headError}=await supabase.from('vouchers').insert({
     business_id:draft.business_id,fiscal_year_id:draft.fiscal_year_id,voucher_number:draft.voucher_number,
@@ -89,17 +95,26 @@ export async function syncQueuedVoucherDrafts(supabase,userId){
    if(headError)break;
    voucherId=head.id;
   }
-  const {data:existingLines,error:existingLinesError}=await supabase.from('voucher_lines').select('id,account_id,debit,credit,line_order').eq('voucher_id',voucherId);
+  const {data:existingLines,error:existingLinesError}=await supabase.from('voucher_lines').select('id,account_id,contact_id,debit,credit,line_order').eq('voucher_id',voucherId);
   if(existingLinesError)break;
+  const matchesDraft=lines=>lines.length===2&&
+   lines.some(x=>x.line_order===1&&x.account_id===draft.debit_account&&
+    (x.contact_id||null)===(draft.contact_id||null)&&Number(x.debit)===amount&&Number(x.credit)===0)&&
+   lines.some(x=>x.line_order===2&&x.account_id===draft.credit_account&&
+    (x.contact_id||null)===(draft.contact_id||null)&&Number(x.credit)===amount&&Number(x.debit)===0);
   if(!existingLines?.length){
+   if(existing?.status==='posted')break;
    const lines=[
     {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.debit_account,contact_id:draft.contact_id||null,debit:amount,credit:0,line_order:1,description:draft.narration||null},
     {voucher_id:voucherId,business_id:draft.business_id,account_id:draft.credit_account,contact_id:draft.contact_id||null,debit:0,credit:amount,line_order:2,description:draft.narration||null}
    ];
    const {error:lineError}=await supabase.from('voucher_lines').insert(lines);
    if(lineError)break;
-  }else if(existingLines.length!==2||!existingLines.some(x=>x.account_id===draft.debit_account&&Number(x.debit)===amount&&Number(x.credit)===0)||!existingLines.some(x=>x.account_id===draft.credit_account&&Number(x.credit)===amount&&Number(x.debit)===0))break;
-  const {error:postError}=await supabase.from('vouchers').update({status:'posted'}).eq('id',voucherId).eq('business_id',draft.business_id);
+  }else if(!matchesDraft(existingLines))break;
+  if(existing?.status==='posted'){
+   await db.delete('voucherDrafts',draft.local_id);synced++;continue;
+  }
+  const {error:postError}=await supabase.from('vouchers').update({status:'posted'}).eq('id',voucherId).eq('business_id',draft.business_id).eq('status','draft');
   if(postError)break;
   await db.delete('voucherDrafts',draft.local_id);synced++;
  }
